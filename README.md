@@ -12,6 +12,7 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | 3 | Print checklist, file uploads, plan PDFs, drawing viewer, 640 px image copies, project photo | built (no new SQL; needs the `project-files` bucket from migration 0003) |
 | 4 | Electronics inventory: components, locations, audited stock movements, files with provenance, CSV import/export, QR labels | built (no new SQL; needs the `component-files` bucket from 0003) |
 | 5 | Manual test bench (versioned procedures, manual runs, per-unit tracking), Test History with CSV export, calculator, mm/inch converter | built (no new SQL) |
+| W1–W2 | Workshop-instrument design system and the project Workbench (split work surface / inspector / checklist) | built (no new SQL) |
 | 6 | Project / electronics integration | not built |
 | 7 | Automated test bench | later |
 
@@ -59,6 +60,18 @@ Plan-PDF extraction for **Sourced** projects is not implemented. Sourced project
   Export runs and readings as CSV.
 - Components tracked unit by unit get a Units panel; a run must name the unit, and retired units cannot be tested.
 - **Calculator** and **mm / inch converter** run in the browser only. The converter shows results on its own page and never writes into another mm or inch field.
+
+## Workshop design system and project Workbench (workspace spec, phases 1–2)
+
+- **Design system:** `src/app/workspace.css` and `src/components/workspace/` (WorkspaceHeader, VisualWorkbench, ContextInspector, ConnectionStatus, ComponentTile,
+  ChecklistStrip, ProgressCounter, ReferenceViewer, MeasurementRow, SafetyCallout, ConfirmActionDialog). Everything is scoped under a `.ws` class, so no other page changes.
+  Status is always an icon plus a word, numbers use tabular figures, and focus, reduced motion and light/dark are handled.
+- **Workbench:** `/projects/{id}/workbench`, linked from the project page. Reference photo or drawing on the left (zoom, pan, fit, 1:1, keyboard), inspector on the right,
+  checklist strip along the bottom. Mark a hardware line ready or a build step done; the save is confirmed by the server before it is shown.
+  Under 1100 px the inspector stacks below the work surface and the checklist scrolls sideways inside its own box.
+- The connection row always reads "No device connected" until the automated bench exists. Nothing on this page controls hardware.
+- The work surface shows reference photos only. It is not a verified wiring or pin map. No board or circuit data exists yet.
+- Not built yet: board viewer, circuit builder, project parts list (reservations), automated bench.
 
 ## Hosting
 

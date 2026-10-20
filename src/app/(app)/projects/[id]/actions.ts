@@ -40,6 +40,7 @@ async function touch(supabase: Supa, projectId: string) {
   // Keep "recently updated" ordering honest. Best effort: never fails the action that already succeeded.
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", projectId);
   revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}/workbench`);
   revalidatePath("/projects");
   revalidatePath("/");
 }

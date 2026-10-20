@@ -101,7 +101,7 @@ export default function AppShell({ email, children }: { email: string; children:
         </div>
       </aside>
 
-      <main className="main" id="main">
+      <main className={pathname.endsWith("/workbench") ? "main main-wide" : "main"} id="main">
         {children}
       </main>
     </div>

@@ -112,6 +112,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         <a href="#cut-list">Cut List</a>
         {hasPrinting && <a href="#print">Print Checklist</a>}
         <a href="#steps">Build Steps</a>
+        <Link href={`/projects/${project.id}/workbench`}>Workbench</Link>
       </nav>
 
       <div className="stack">
