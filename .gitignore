@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# geometry engine copied from node_modules by scripts/copy-manifold.mjs
+/public/manifold/

@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/copy-manifold.mjs",
+    "predev": "node scripts/copy-manifold.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-manifold.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -13,6 +16,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "@types/qrcode": "^1.5.6",
+    "manifold-3d": "^3.5.5",
     "next": "16.4.2",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CutListSection from "@/components/project/CutListSection";
+import DesignsSection, { type AttachedDesign } from "@/components/project/DesignsSection";
 import DeleteProjectButton from "@/components/DeleteProjectButton";
 import EditProjectButton from "@/components/project/EditProjectButton";
 import FilesPanel from "@/components/project/FilesPanel";
@@ -82,12 +83,24 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     supabase.from("print_parts").select("id,model_note,model_key").eq("project_id", id).or("model_key.not.is.null,model_note.not.is.null"),
     supabase.from("print_files").select("id,print_parts!inner(project_id)").eq("print_parts.project_id", id).not("model_hash", "is", null),
   ]);
+  // Designs attached from the separate 3D design tool, and the print parts they made. Also tolerant: before migration 0005
+  // these do not exist and the page simply shows nothing extra.
+  const [ds, dp] = await Promise.all([
+    supabase.from("designs").select("id,name,updated_at").eq("project_id", id).order("updated_at", { ascending: false }),
+    supabase.from("print_parts").select("id,design_id,design_note").eq("project_id", id).or("design_id.not.is.null,design_note.not.is.null"),
+  ]);
+  const designs: AttachedDesign[] | null = ds.error ? null : (ds.data ?? []).map((r) => ({ id: r.id as string, name: r.name as string, updated: r.updated_at as string }));
+  const designParts = dp.error ? [] : (dp.data ?? []);
   const modelItemIds = mc.error ? [] : (mc.data ?? []).map((r) => r.id as string);
-  const modelInfo = mp.error
+  const modelInfo = mp.error && dp.error
     ? undefined
     : {
-        partIds: (mp.data ?? []).filter((r) => r.model_key).map((r) => r.id as string),
-        notes: Object.fromEntries((mp.data ?? []).filter((r) => r.model_note).map((r) => [r.id as string, r.model_note as string])),
+        partIds: mp.error ? [] : (mp.data ?? []).filter((r) => r.model_key).map((r) => r.id as string),
+        designPartIds: designParts.filter((r) => r.design_id).map((r) => r.id as string),
+        notes: {
+          ...Object.fromEntries((mp.error ? [] : mp.data ?? []).filter((r) => r.model_note).map((r) => [r.id as string, r.model_note as string])),
+          ...Object.fromEntries(designParts.filter((r) => r.design_note).map((r) => [r.id as string, r.design_note as string])),
+        },
         generatedFileIds: mf.error ? [] : (mf.data ?? []).map((r) => r.id as string),
       };
 
@@ -128,6 +141,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         <a href="#cut-list">Cut List</a>
         {hasPrinting && <a href="#print">Print Checklist</a>}
         <a href="#steps">Build Steps</a>
+        {designs ? <a href="#designs">3D Designs</a> : null}
         <Link href={`/projects/${project.id}/workbench`}>Workbench</Link>
       </nav>
 
@@ -146,6 +160,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         <HardwareSection projectId={project.id} items={hardware} />
         <CutListSection projectId={project.id} assemblies={assemblies} items={cutItems} modelItemIds={modelItemIds} />
         {hasPrinting && <PrintSection projectId={project.id} parts={printParts} cutItems={cutItems} modelInfo={modelInfo} />}
+        {designs ? <DesignsSection designs={designs} /> : null}
         <StepsSection projectId={project.id} phases={phases} steps={steps} />
       </div>
     </>

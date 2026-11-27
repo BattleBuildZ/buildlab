@@ -14,6 +14,7 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | 5 | Manual test bench (versioned procedures, manual runs, per-unit tracking), Test History with CSV export, calculator, mm/inch converter | built (no new SQL) |
 | W1–W2 | Workshop-instrument design system and the project Workbench (split work surface / inspector / checklist) | built (no new SQL) |
 | W3 | 3D model in the Workbench: board / box / cylinder pieces in mm, cut list from the model, CSV and print cut sheet, STL export into the Print Checklist, draft build steps, printable instructions | built; **needs migration 0004** before the new buttons work |
+| D1 | **3D Designs** tool (Tools sidebar): separate from projects. 2D vector sketch (lines, arcs, rectangle, circle, polygon, exact mm values) then extrude; box / cylinder / cone / sphere; move, rotate, scale; union, subtract, intersect; attach to a project and send printed parts to its Print Checklist; export STL, 3MF, OBJ, SVG, DXF | built and tested locally; **needs migration 0005** |
 | 6 | Project / electronics integration | not built |
 | 7 | Automated test bench | later |
 
@@ -100,6 +101,17 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
 - Code: `src/lib/model/` (geometry, STL, planning, draft steps, CSV, zip), `src/components/model/`, `src/app/(app)/projects/[id]/model-actions.ts`.
   Unit tests: `npm test` (Vitest).
 
+## 3D Designs tool (design phase D1)
+
+- Sidebar: Tools, 3D Designs (`/tools/designs`). Designs are saved per account, not tied to a project, and open on any device. A design can be attached to one project.
+- Geometry is computed in the browser by `manifold-3d` (WASM). `scripts/copy-manifold.mjs` copies `manifold.js` and `manifold.wasm` into `public/manifold/` on `npm install`, `dev` and `build` (the copies are gitignored). Vercel's build runs `npm install`, so nothing extra is needed there.
+- Sketch: lines with optional arc segments (end point, then a point on the arc), rectangle, circle, polygon, holes. Type exact mm values or click. Extrude height in mm.
+- Transform: move (X, Y, Z mm), rotate (typed degrees or ±15 / ±90 buttons), scale (size in mm, factor, keep proportions). Combine ticked bodies with Union, Subtract (first ticked minus the others) or Intersect; Release returns the pieces.
+- Export: STL (closed solids only, bed corner at the origin), 3MF, OBJ, SVG and DXF outlines (top view, and the exact sketch with true arcs and circles). Everything is millimetres. Inches are shown read-only next to mm.
+- Print Checklist hand-off: mark a body "Printed part", attach the design to a project, press Send to Print Checklist. Repeat sends only change what changed; names and quantities you edited by hand are kept; parts no longer printed in the design are flagged with a note and never deleted.
+- Database: migration `0005_designs.sql` (additive, safe to re-run): `designs` with owner RLS, and `design_*` link columns on `print_parts`. Tests: `supabase/tests/03_designs.sql`. Before 0005 is run, the tool shows what is missing and everything else keeps working.
+- Code: `src/lib/design/` (document model, sketch maths, engine, operations, exporters), `src/components/design/`, `src/app/(app)/tools/designs/`. Unit tests: `npm test`.
+
 ## Hosting
 
 Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `main` on GitHub). Database and auth: Supabase.
@@ -114,7 +126,7 @@ Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `
 ## Database tests
 
 `supabase/tests/` runs the migrations against plain Postgres with a small Supabase stub (never apply the stub to a real project):
-`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`.
+`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql` and `03_designs.sql`.
 
 ## Deleting data
 

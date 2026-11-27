@@ -27,6 +27,7 @@ const NAV: Group[] = [
   {
     label: "Tools",
     items: [
+      { href: "/tools/designs", label: "3D Designs", sub: true },
       { href: "/tools/calculator", label: "Calculator", sub: true },
       { href: "/tools/converter", label: "MM / Inch Converter", sub: true },
     ],
@@ -101,7 +102,7 @@ export default function AppShell({ email, children }: { email: string; children:
         </div>
       </aside>
 
-      <main className={pathname.endsWith("/workbench") ? "main main-wide" : "main"} id="main">
+      <main className={pathname.endsWith("/workbench") || /^\/tools\/designs\/[^/]+$/.test(pathname) ? "main main-wide" : "main"} id="main">
         {children}
       </main>
     </div>
