@@ -182,7 +182,7 @@ function DimList({ item }: { item: CutItem }) {
   );
 }
 
-function ItemCard({ projectId, item, assemblies, assemblyName, compact }: { projectId: string; item: CutItem; assemblies: Assembly[]; assemblyName?: string; compact?: boolean }) {
+function ItemCard({ projectId, item, assemblies, assemblyName, compact, fromModel }: { projectId: string; item: CutItem; assemblies: Assembly[]; assemblyName?: string; compact?: boolean; fromModel?: boolean }) {
   const bulk = useRun();
   const del = useRun();
   const [editing, setEditing] = useState(false);
@@ -198,6 +198,7 @@ function ItemCard({ projectId, item, assemblies, assemblyName, compact }: { proj
             ×{item.quantity}
             {item.material && <> · {item.material}</>}
             {assemblyName && <> · {assemblyName}</>}
+            {fromModel && <> · from 3D model</>}
           </p>
           {item.needs_review && <p className="notice" style={{ marginTop: 6 }}>Check these values{item.review_note ? `: ${item.review_note}` : "."}</p>}
         </div>
@@ -306,7 +307,8 @@ function bySize(items: CutItem[]): SizeGroup[] {
 
 /* -------------------------------------------------------------- section */
 
-export default function CutListSection({ projectId, assemblies, items }: { projectId: string; assemblies: Assembly[]; items: CutItem[] }) {
+export default function CutListSection({ projectId, assemblies, items, modelItemIds = [] }: { projectId: string; assemblies: Assembly[]; items: CutItem[]; modelItemIds?: string[] }) {
+  const fromModel = useMemo(() => new Set(modelItemIds), [modelItemIds]);
   const [view, setView] = useState<"group" | "size">("group");
   const [remaining, setRemaining] = useState(false);
   const [addingPiece, setAddingPiece] = useState(false);
@@ -361,7 +363,7 @@ export default function CutListSection({ projectId, assemblies, items }: { proje
                     <AssemblyHead projectId={projectId} assembly={a} count={all.length} items={all} />
                     {shown.length === 0 && all.length === 0 && <p className="hint">No pieces in this assembly yet.</p>}
                     <div className="cut-grid">
-                      {shown.map((i) => <ItemCard key={i.id} projectId={projectId} item={i} assemblies={assemblies} />)}
+                      {shown.map((i) => <ItemCard key={i.id} projectId={projectId} item={i} assemblies={assemblies} fromModel={fromModel.has(i.id)} />)}
                     </div>
                   </div>
                 );
@@ -383,7 +385,7 @@ export default function CutListSection({ projectId, assemblies, items }: { proje
                     </div>
                   </div>
                   <div className="cut-grid">
-                    {g.items.map((i) => <ItemCard key={i.id} projectId={projectId} item={i} assemblies={assemblies} assemblyName={asmName.get(i.assembly_id)} compact />)}
+                    {g.items.map((i) => <ItemCard key={i.id} projectId={projectId} item={i} assemblies={assemblies} assemblyName={asmName.get(i.assembly_id)} compact fromModel={fromModel.has(i.id)} />)}
                   </div>
                 </div>
               ))}

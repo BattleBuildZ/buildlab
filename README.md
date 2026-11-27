@@ -13,6 +13,7 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | 4 | Electronics inventory: components, locations, audited stock movements, files with provenance, CSV import/export, QR labels | built (no new SQL; needs the `component-files` bucket from 0003) |
 | 5 | Manual test bench (versioned procedures, manual runs, per-unit tracking), Test History with CSV export, calculator, mm/inch converter | built (no new SQL) |
 | W1–W2 | Workshop-instrument design system and the project Workbench (split work surface / inspector / checklist) | built (no new SQL) |
+| W3 | 3D model in the Workbench: board / box / cylinder pieces in mm, cut list from the model, CSV and print cut sheet, STL export into the Print Checklist, draft build steps, printable instructions | built; **needs migration 0004** before the new buttons work |
 | 6 | Project / electronics integration | not built |
 | 7 | Automated test bench | later |
 
@@ -73,13 +74,39 @@ Plan-PDF extraction for **Sourced** projects is not implemented. Sourced project
 - The work surface shows reference photos only. It is not a verified wiring or pin map. No board or circuit data exists yet.
 - Not built yet: board viewer, circuit builder, project parts list (reservations), automated bench.
 
+## 3D model in the Workbench (workspace spec, phase 3)
+
+A simple 3D editor added to the Workbench (`3D Model` and `Reference` views on the work surface). The model is a list of **pieces**: a board/box (length, width,
+thickness) or a cylinder (diameter, length). Each piece has a name, a fabrication method (wood, 3D printed, reference), a material and, for wood, an optional group.
+
+- **Units.** The model is stored in millimetres. Inches shown beside a model field are read-only. The cut list keeps its own independent mm and in boxes, and
+  nothing here converts between them: a generated row fills mm and leaves inches blank, and an inch value you typed is never changed.
+- **Board sizes are the piece's own.** Length, width and thickness are kept as typed, so turning a board in the scene never changes the cut size.
+- **Update Cut List from Model** previews rows to add or change, then applies them. Identical pieces (same name, material, group, size) become one row with a
+  quantity and one completion tile per physical piece. Rows are linked by a stable `model_key`, so repeat runs change nothing. Rows you added by hand are untouched,
+  a name or material you edited is kept, and a checked-off piece whose size changed is flagged for review. A deleted piece flags its row instead of deleting it.
+- **Export Cut List CSV** (`/projects/{id}/cut-list/export`) has separate `(mm)` and `(in)` columns. **Print cut sheet** (`/projects/{id}/cut-sheet`) is a print page,
+  by group or by size. There is no sheet nesting.
+- **STL.** Export one printed piece, or all printable parts as one zip. Each STL is a closed mesh in true millimetres with its minimum corner at the origin,
+  independent of where the piece sits in the model. Boards and reference pieces are never exported. Pieces that cannot be exported are listed by name.
+  **Send printable parts to Print Checklist** creates or updates a print part (material, infill, supports and orientation stay yours) and attaches the generated STL;
+  a changed size replaces the file instead of adding another.
+- **Create Draft Build Steps** (Workbench Outputs and the Build Steps section) drafts Prepare / Cut / Print / Dry fit / Assemble steps from what the project already
+  contains, lets you untick or retitle them, and adds them after your existing steps. Missing specs are left as `________`. **Print Build Instructions**
+  (`/projects/{id}/instructions`) is a printable page: phases, numbered steps, hardware, cut list and print list.
+- **Saving.** The model autosaves with a revision check, so an older screen cannot overwrite a newer one. The header and a Retry button show saving, saved and failed.
+- **Database.** Migration `0004_model_workbench.sql` (additive): `project_models` with owner RLS, link columns on cut list rows and print parts, `model_hash` on
+  print files, and `draft_key` on phases and steps. Projects without a model, and the project page itself, work before 0004 is run; the new buttons say what is missing.
+- Code: `src/lib/model/` (geometry, STL, planning, draft steps, CSV, zip), `src/components/model/`, `src/app/(app)/projects/[id]/model-actions.ts`.
+  Unit tests: `npm test` (Vitest).
+
 ## Hosting
 
 Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `main` on GitHub). Database and auth: Supabase.
 
 ## Setup
 
-1. Create a Supabase project. Run `supabase/migrations/0001`, `0002`, `0003` in order (SQL editor or `supabase db push`).
+1. Create a Supabase project. Run `supabase/migrations/0001`, `0002`, `0003`, `0004` in order (SQL editor or `supabase db push`).
 2. `cp .env.local.example .env.local` and fill in the project URL and publishable key.
 3. `npm install && npm run dev`, open http://localhost:3000, create an account.
 4. Deploy: import the repo in Vercel and set the same two environment variables.

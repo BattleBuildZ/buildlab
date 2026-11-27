@@ -1,0 +1,139 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import PrintButton from "@/components/project/PrintButton";
+import { fmtIn, fmtMm } from "@/lib/dimensions";
+import { loadCutSheet, loadProjectName } from "@/lib/server/print-data";
+import { createClient } from "@/lib/supabase/server";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const metadata = { title: "Build instructions" };
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const qty = (v: number | string | null) => (v === null || v === "" ? "" : String(parseFloat(Number(v).toFixed(3))));
+
+// A shop-friendly page: phases with numbered steps, then the hardware, cut list and print list. Use the browser's Print
+// command, or Save as PDF from the print dialog.
+export default async function InstructionsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!uuid.test(id)) notFound();
+  const supabase = await createClient();
+  const project = await loadProjectName(supabase, id);
+  if (!project) notFound();
+
+  const [hw, ph, st, pp, cut] = await Promise.all([
+    supabase.from("hardware_items").select("id,name,quantity_required,notes,is_ready").eq("project_id", id).order("sort_order").order("created_at"),
+    supabase.from("build_phases").select("id,name,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
+    supabase.from("build_steps").select("id,phase_id,title,instructions,completed_at,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
+    supabase.from("print_parts").select("id,name,quantity,material,infill,supports,orientation,notes,completed_at").eq("project_id", id).order("sort_order").order("created_at"),
+    loadCutSheet(supabase, id),
+  ]);
+  const err = hw.error ?? ph.error ?? st.error ?? pp.error ?? (cut.ok ? null : { message: cut.error });
+  if (err) return <div className="error" role="alert">Could not load the instructions: {err.message}</div>;
+
+  const phases = ph.data ?? [];
+  const steps = st.data ?? [];
+  let n = 0;
+  const blocks = [
+    ...phases.map((p) => ({ id: p.id as string, name: p.name as string, steps: steps.filter((s) => s.phase_id === p.id) })),
+    { id: "none", name: "Other steps", steps: steps.filter((s) => !s.phase_id || !phases.some((p) => p.id === s.phase_id)) },
+  ].filter((b) => b.steps.length);
+  const cutRows = cut.ok ? cut.rows : [];
+  const hardware = hw.data ?? [];
+  const prints = pp.data ?? [];
+
+  return (
+    <div className="stack sheet">
+      <div className="row between no-print">
+        <Link href={`/projects/${id}/workbench`}>← Back to the workbench</Link>
+        <PrintButton />
+      </div>
+      <header>
+        <p className="label">Build instructions</p>
+        <h1>{project.name}</h1>
+        {project.description ? <p>{project.description}</p> : null}
+        <p className="hint">Sizes in millimetres, with inches beside them where entered. Tick boxes show what is done in BuildLab.</p>
+      </header>
+
+      {hardware.length ? (
+        <section aria-label="Hardware and fasteners" className="sheet-group">
+          <h2>Hardware and fasteners</h2>
+          <ul className="sheet-steps">
+            {hardware.map((h) => (
+              <li key={h.id as string}>
+                <span aria-label={h.is_ready ? "Ready" : "Not ready"}>{h.is_ready ? "☑" : "☐"}</span> <b>{qty(h.quantity_required as number | null) ? `${qty(h.quantity_required as number | null)} × ` : ""}{h.name as string}</b>
+                {h.notes ? <span className="hint"> — {h.notes as string}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {cutRows.length ? (
+        <section aria-label="Cut list" className="sheet-group">
+          <h2>Cut list</h2>
+          <div className="table-wrap">
+            <table className="sheet-table">
+              <thead><tr><th scope="col">Part</th><th scope="col">Material</th><th scope="col" className="num">Qty</th><th scope="col">Size (mm)</th><th scope="col">Size (in)</th></tr></thead>
+              <tbody>
+                {cutRows.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row">{r.name}{r.group ? <div className="hint">{r.group}</div> : null}</th>
+                    <td>{r.material ?? ""}</td>
+                    <td className="num">{r.quantity}</td>
+                    <td className="num">{r.dims.length ? r.dims.map((d) => `${cap(d.label)} ${fmtMm(d.mm)}`).join(" · ") : "—"}</td>
+                    <td className="num">{r.dims.some((d) => d.inch !== null && d.inch !== "") ? r.dims.map((d) => `${cap(d.label)} ${fmtIn(d.inch)}`).join(" · ") : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {prints.length ? (
+        <section aria-label="Print list" className="sheet-group">
+          <h2>3D print list</h2>
+          <div className="table-wrap">
+            <table className="sheet-table">
+              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Qty</th><th scope="col">Material</th><th scope="col">Infill</th><th scope="col">Supports</th><th scope="col">Orientation</th></tr></thead>
+              <tbody>
+                {prints.map((p) => (
+                  <tr key={p.id as string}>
+                    <th scope="row">{p.name as string}{p.notes ? <div className="hint">{p.notes as string}</div> : null}</th>
+                    <td className="num">{(p.quantity as number | null) ?? ""}</td>
+                    <td>{(p.material as string | null) ?? ""}</td>
+                    <td>{(p.infill as string | null) ?? ""}</td>
+                    <td>{(p.supports as string | null) ?? ""}</td>
+                    <td>{(p.orientation as string | null) ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {blocks.length === 0 ? (
+        <section className="sheet-group"><h2>Steps</h2><p>No build steps yet. Use Create Draft Build Steps in the workbench, or add steps on the project page.</p></section>
+      ) : blocks.map((b) => (
+        <section key={b.id} aria-label={b.name} className="sheet-group sheet-phase">
+          <h2>{b.name}</h2>
+          <ol className="sheet-steps">
+            {b.steps.map((s) => {
+              n += 1;
+              return (
+                <li key={s.id as string} className="sheet-step">
+                  <span className="n">{n}.</span>
+                  <div>
+                    <b><span aria-label={s.completed_at ? "Done" : "Not done"}>{s.completed_at ? "☑" : "☐"}</span> {s.title as string}</b>
+                    {s.instructions ? <p>{s.instructions as string}</p> : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}

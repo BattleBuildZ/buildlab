@@ -75,6 +75,22 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const assets: Asset[] = rawAssets.map((a) => ({ ...a, previewUrl: urlByPath.get(a.display_path ?? a.storage_path) ?? null }));
   const heroUrl = assets.find((a) => a.id === project.thumbnail_asset_id)?.previewUrl ?? null;
 
+  // Which rows came from the 3D model. Read separately and tolerantly: before migration 0004 these columns do not exist,
+  // and the project page must keep working exactly as before.
+  const [mc, mp, mf] = await Promise.all([
+    supabase.from("cut_list_items").select("id").eq("project_id", id).not("model_key", "is", null),
+    supabase.from("print_parts").select("id,model_note,model_key").eq("project_id", id).or("model_key.not.is.null,model_note.not.is.null"),
+    supabase.from("print_files").select("id,print_parts!inner(project_id)").eq("print_parts.project_id", id).not("model_hash", "is", null),
+  ]);
+  const modelItemIds = mc.error ? [] : (mc.data ?? []).map((r) => r.id as string);
+  const modelInfo = mp.error
+    ? undefined
+    : {
+        partIds: (mp.data ?? []).filter((r) => r.model_key).map((r) => r.id as string),
+        notes: Object.fromEntries((mp.data ?? []).filter((r) => r.model_note).map((r) => [r.id as string, r.model_note as string])),
+        generatedFileIds: mf.error ? [] : (mf.data ?? []).map((r) => r.id as string),
+      };
+
   const types = [...new Set(assemblies.map((a) => a.fabrication_type as FabricationType))];
   const hasPrinting = types.includes("3d_printing");
   const openCut = cutItems.some((i) => i.cut_units.some((u) => !u.completed_at));
@@ -128,8 +144,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <FilesPanel projectId={project.id} assets={assets} photoId={project.thumbnail_asset_id} />
         </Summary>
         <HardwareSection projectId={project.id} items={hardware} />
-        <CutListSection projectId={project.id} assemblies={assemblies} items={cutItems} />
-        {hasPrinting && <PrintSection projectId={project.id} parts={printParts} cutItems={cutItems} />}
+        <CutListSection projectId={project.id} assemblies={assemblies} items={cutItems} modelItemIds={modelItemIds} />
+        {hasPrinting && <PrintSection projectId={project.id} parts={printParts} cutItems={cutItems} modelInfo={modelInfo} />}
         <StepsSection projectId={project.id} phases={phases} steps={steps} />
       </div>
     </>

@@ -6,6 +6,7 @@ import {
 } from "@/app/(app)/projects/[id]/actions";
 import type { Phase, Step } from "@/lib/project-types";
 import Modal from "../Modal";
+import StepsDraftDialog from "../model/StepsDraftDialog";
 import { ConfirmDelete, ErrorLine, Meter, useRun } from "./ui";
 
 const byOrder = <T extends { sort_order: number }>(a: T[]) => [...a].sort((x, y) => x.sort_order - y.sort_order);
@@ -112,6 +113,7 @@ function PhaseHead({ projectId, phase, first, last, steps }: { projectId: string
 export default function StepsSection({ projectId, phases, steps }: { projectId: string; phases: Phase[]; steps: Step[] }) {
   const [addingStep, setAddingStep] = useState<{ phase: string | null } | null>(null);
   const [addingPhase, setAddingPhase] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const ph = useRun();
   const orderedPhases = byOrder(phases);
   const groups: { phase: Phase | null; steps: Step[] }[] = [
@@ -129,6 +131,8 @@ export default function StepsSection({ projectId, phases, steps }: { projectId: 
           <p className="hint">Group steps into phases, put them in order, and check each one off as you finish it.</p>
         </div>
         <div className="row no-print">
+          <button type="button" className="btn" onClick={() => setDrafting(true)}>Create Draft Build Steps</button>
+          <a className="btn" href={`/projects/${projectId}/instructions`}>Print Build Instructions</a>
           <button type="button" className="btn" onClick={() => setAddingPhase(true)}>Add phase</button>
           <button type="button" className="btn btn-primary" onClick={() => setAddingStep({ phase: null })}>Add step</button>
         </div>
@@ -184,6 +188,7 @@ export default function StepsSection({ projectId, phases, steps }: { projectId: 
       <Modal open={addingStep !== null} onClose={() => setAddingStep(null)} title="Add step">
         <StepForm projectId={projectId} phases={orderedPhases} defaultPhase={addingStep?.phase ?? null} onDone={() => setAddingStep(null)} />
       </Modal>
+      <StepsDraftDialog open={drafting} onClose={() => setDrafting(false)} projectId={projectId} />
     </section>
   );
 }

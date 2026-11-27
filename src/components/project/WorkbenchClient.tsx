@@ -20,6 +20,10 @@ import {
   type RefImage,
   type SaveState,
 } from "@/components/workspace";
+import ModelInspector from "@/components/model/ModelInspector";
+import ModelSurface from "@/components/model/ModelSurface";
+import { useModelEditor } from "@/components/model/useModelEditor";
+import type { ModelDoc } from "@/lib/model/types";
 import { ErrorLine, useRun } from "./ui";
 
 type PrintBrief = { id: string; name: string; completed_at: string | null };
@@ -37,6 +41,9 @@ export default function WorkbenchClient({
   printParts,
   hasPrinting,
   images,
+  modelDoc,
+  modelRevision,
+  modelProblem,
 }: {
   project: { id: string; name: string; type: string; status: string };
   types: FabricationType[];
@@ -47,10 +54,20 @@ export default function WorkbenchClient({
   printParts: PrintBrief[];
   hasPrinting: boolean;
   images: RefImage[];
+  modelDoc: ModelDoc;
+  modelRevision: number;
+  modelProblem: { text: string; setup: boolean } | null;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>("idle");
   const { pending, error, setError, run } = useRun();
+  const ed = useModelEditor({ projectId: project.id, initialDoc: modelDoc, initialRevision: modelRevision });
+  // Projects that already have a model open on it; everything else opens on the reference view exactly as before.
+  const [surface, setSurface] = useState<"model" | "reference">(modelDoc.pieces.length > 0 && !modelProblem ? "model" : "reference");
+  const modelOn = surface === "model" && !modelProblem;
+  // Choosing a piece replaces any hardware or step selection, and the other way round.
+  const [seenPiece, setSeenPiece] = useState<string | null>(null);
+  if (ed.selectedId !== seenPiece) { setSeenPiece(ed.selectedId); if (ed.selectedId) setSel(null); }
 
   const cut = cutCount(cutItems);
   const hw = hardwareCount(hardware);
@@ -70,6 +87,7 @@ export default function WorkbenchClient({
 
   function select(id: string) {
     setSel(id);
+    ed.select(null);
     setError(null);
     // On narrow screens the inspector sits below the surface, so bring it into view.
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 1099px)").matches) {
@@ -84,7 +102,10 @@ export default function WorkbenchClient({
     setSave("saving");
     run(fn, () => setSave("saved"));
   }
-  const shownSave: SaveState = pending ? "saving" : error ? "error" : save;
+  const modelSaving = modelOn && (ed.save === "saving" || ed.dirty);
+  const modelFailed = modelOn && ed.save === "error";
+  // A failed save always wins over "saving": the edit is not on the server yet, so it must not look as if it is.
+  const shownSave: SaveState = error || modelFailed ? "error" : pending || modelSaving ? "saving" : modelOn && ed.save === "saved" && save === "idle" ? "saved" : save;
 
   const selHw = sel?.startsWith("hw:") ? hardware.find((h) => `hw:${h.id}` === sel) : undefined;
   const selStep = sel?.startsWith("step:") ? steps.find((s) => `step:${s.id}` === sel) : undefined;
@@ -114,14 +135,33 @@ export default function WorkbenchClient({
       <div className="ws-main">
         <VisualWorkbench
           label="Work surface"
-          eyebrow="01 / Work surface"
-          caption={images.length ? `${images.length} reference image${images.length === 1 ? "" : "s"}` : "No reference image"}
-          footer={<><span>Reference photos and drawings only. This is not a verified wiring or pin map.</span><span className="ws-label">Select a part below to inspect</span></>}
+          eyebrow={modelOn ? "01 / 3D model" : "01 / Work surface"}
+          caption={modelOn ? `${ed.doc.pieces.length} piece${ed.doc.pieces.length === 1 ? "" : "s"} · millimetres` : images.length ? `${images.length} reference image${images.length === 1 ? "" : "s"}` : "No reference image"}
+          toolbar={
+            <div className="ws-tabs" role="tablist" aria-label="Work surface views">
+              <button type="button" role="tab" id="surf-tab-model" aria-selected={modelOn} aria-controls="surf-panel" disabled={Boolean(modelProblem)} onClick={() => setSurface("model")}>3D Model</button>
+              <button type="button" role="tab" id="surf-tab-ref" aria-selected={!modelOn} aria-controls="surf-panel" onClick={() => setSurface("reference")}>Reference</button>
+            </div>
+          }
+          footer={modelOn
+            ? <><span>Model sizes are exact millimetres; inch values beside them are for reading only.</span><span className="ws-label">Pick a piece in the list or the view</span></>
+            : <><span>Reference photos and drawings only. This is not a verified wiring or pin map.</span><span className="ws-label">Select a part below to inspect</span></>}
         >
-          <ReferenceViewer
-            images={images}
-            emptyText={<><p className="ws-label">Nothing to show yet</p><p>Add a photo or drawing in this project&rsquo;s Files panel and it appears here.</p><p><Link href={`/projects/${project.id}#summary`}>Open Files</Link></p></>}
-          />
+          {modelProblem ? (
+            <div className="error" role="alert" style={{ margin: "10px 14px" }}>
+              <b>3D model unavailable.</b> {modelProblem.text}
+            </div>
+          ) : null}
+          <div id="surf-panel" role="tabpanel" aria-labelledby={modelOn ? "surf-tab-model" : "surf-tab-ref"}>
+            {modelOn ? (
+              <ModelSurface ed={ed} />
+            ) : (
+              <ReferenceViewer
+                images={images}
+                emptyText={<><p className="ws-label">Nothing to show yet</p><p>Add a photo or drawing in this project&rsquo;s Files panel and it appears here.</p><p><Link href={`/projects/${project.id}#summary`}>Open Files</Link></p></>}
+              />
+            )}
+          </div>
           <ul className="ws-tiles" aria-label="Hardware and parts">
             {hardware.length === 0 ? (
               <li style={{ gridColumn: "1 / -1", padding: "14px", listStyle: "none" }} className="ws-count-empty">No hardware listed yet. Add it under Hardware &amp; Fasteners on the project page.</li>
@@ -148,11 +188,13 @@ export default function WorkbenchClient({
 
         <ContextInspector
           eyebrow="02 / Inspector"
-          title={selHw?.name ?? selStep?.title}
-          kicker={selHw ? "Hardware" : selStep ? `Build step${selStep.phase_id && phaseName.get(selStep.phase_id) ? ` · ${phaseName.get(selStep.phase_id)}` : ""}` : undefined}
+          title={selHw?.name ?? selStep?.title ?? (modelOn ? (ed.selected?.name ?? "Model outputs") : undefined)}
+          kicker={selHw ? "Hardware" : selStep ? `Build step${selStep.phase_id && phaseName.get(selStep.phase_id) ? ` · ${phaseName.get(selStep.phase_id)}` : ""}` : modelOn ? (ed.selected ? "Piece" : "Model") : undefined}
           footer={selHw || selStep ? <span>{(selHw?.is_ready ?? Boolean(selStep?.completed_at)) ? "Marked done by you" : "Not marked done yet"}</span> : undefined}
         >
-          {selHw ? (
+          {!selHw && !selStep && modelOn ? (
+            <ModelInspector ed={ed} projectId={project.id} hasPrinting={hasPrinting} />
+          ) : selHw ? (
             <>
               <MeasurementList label="Quantities">
                 <MeasurementRow label="Required" value={fmtQty(num(selHw.quantity_required))} unit="pcs" />

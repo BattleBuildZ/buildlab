@@ -4,6 +4,8 @@ import WorkbenchClient from "@/components/project/WorkbenchClient";
 import type { RefImage } from "@/components/workspace";
 import type { FabricationType } from "@/lib/fabrication";
 import type { CutItem, Hardware, Phase, Step } from "@/lib/project-types";
+import { emptyModel } from "@/lib/model/types";
+import { loadModel } from "@/lib/server/model-data";
 import { createClient } from "@/lib/supabase/server";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,6 +43,8 @@ export default async function WorkbenchPage({ params }: { params: Promise<{ id: 
   const failed = [asm, hw, ph, st, cut, pp, as].find((r) => r.error);
   if (failed?.error) return <div className="error" role="alert">Could not load this workbench: {failed.error.message}</div>;
 
+  const model = await loadModel(supabase, id);
+
   const types = [...new Set((asm.data ?? []).map((a) => a.fabrication_type as FabricationType))];
   const hasPrinting = types.includes("3d_printing");
 
@@ -63,6 +67,9 @@ export default async function WorkbenchPage({ params }: { params: Promise<{ id: 
       printParts={(pp.data ?? []) as { id: string; name: string; completed_at: string | null }[]}
       hasPrinting={hasPrinting}
       images={images}
+      modelDoc={model.ok ? model.doc : emptyModel()}
+      modelRevision={model.ok ? model.revision : 0}
+      modelProblem={model.ok ? null : { text: model.error, setup: model.setup }}
     />
   );
 }
