@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { designSchema, emptyDesign, type Body } from "@/lib/design/types";
+import { cutDims } from "@/lib/design/cutlist";
+import { designSchema, emptyDesign, methodOf, round3, type Body } from "@/lib/design/types";
 import { checkMesh, parseStl } from "@/lib/model/geometry";
 import type { ActionResult } from "@/lib/result";
 import { BUCKET, assetMeta, ownsProject, registerAsset, removeObjects, userId, type Supa } from "@/lib/server/assets";
@@ -290,4 +291,128 @@ async function sendInner(supabase: Supa, designId: string, expectedRevision: num
   revalidatePath("/projects");
   revalidatePath("/");
   return { ok: true, data: { added, changed, files, flagged } };
+}
+
+/* ------------------------------------------------------------------ wood cut list hand-off */
+
+const SETUP6 = "Sending a cut list is not set up yet. Run migration 0006 in the Supabase SQL editor, then reload.";
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+const cutSchema = z
+  .array(z.object({ bodyId: z.string().min(1).max(64), dims: z.array(z.object({ label: z.string().trim().min(1).max(40), mm: z.number().finite().min(0).max(100000) })).min(1).max(6) }))
+  .max(200);
+type CutSynced = { name?: string; material?: string; quantity?: number; dims?: Record<string, number> };
+
+// Adds the design's Wood bodies to the attached project's cut list, or updates the rows it added before. Names, materials and
+// quantities come from the saved design. Sizes of a box or cylinder are worked out here from its numbers; sizes of a sketch or
+// combine come from the editor, which has built the shape. A value is only replaced when it is still what the design wrote
+// last time, so anything you edited in the cut list stays. A row whose body is gone is flagged, never deleted.
+export async function sendDesignCutList(designId: string, expectedRevision: number, given: unknown): Promise<ActionResult<{ added: number; changed: number; kept: number; flagged: number }>> {
+  if (!id.safeParse(designId).success) return fail("Unknown design.");
+  const parsed = cutSchema.safeParse(given);
+  if (!parsed.success) return fail("The cut list could not be read. Reload the editor and try again.");
+  const supabase = await createClient();
+  const { data: d, error } = await supabase.from("designs").select("id,project_id,doc,revision").eq("id", designId).maybeSingle();
+  if (error) return fail(isMissing(error) ? SETUP : error.message);
+  if (!d) return fail("That design no longer exists.");
+  if (!d.project_id) return fail("Attach this design to a project first.");
+  if ((d.revision as number) !== expectedRevision) return fail("The design is still saving or changed. Wait a moment and try again.");
+  const doc = designSchema.safeParse(d.doc);
+  if (!doc.success) return fail("The saved design could not be read. It was not changed.");
+  const projectId = d.project_id as string;
+  const { data: proj } = await supabase.from("projects").select("id").eq("id", projectId).is("deleted_at", null).maybeSingle();
+  if (!proj) return fail("The attached project no longer exists. Attach a different project.");
+
+  const wood = (doc.data.bodies as Body[]).filter((b) => b.parent === null && methodOf(b) === "wood");
+  const sent = new Map(parsed.data.map((x) => [x.bodyId, x.dims]));
+  const want = new Map<string, { b: Body; synced: Required<CutSynced> }>();
+  for (const b of wood) {
+    const own = b.kind === "box" || b.kind === "cylinder" ? cutDims(b, undefined) : sent.get(b.id) ?? [];
+    if (!own.length) return fail(`"${b.name}" has no sizes yet. Wait for the shape to build, then try again.`);
+    want.set(b.id, { b, synced: { name: b.name, material: b.material.trim(), quantity: b.qty, dims: Object.fromEntries(own.map((x) => [norm(x.label), round3(x.mm)])) } });
+  }
+  const { data: rows, error: e2 } = await supabase
+    .from("cut_list_items")
+    .select("id,name,material,quantity,design_body_id,design_synced,design_note,needs_review,review_note,cut_item_dimensions(id,label,mm,sort_order)")
+    .eq("project_id", projectId)
+    .eq("design_id", designId);
+  if (e2) return fail(isMissing(e2) ? SETUP6 : e2.message);
+  type Row = NonNullable<typeof rows>[number];
+  const byBody = new Map((rows ?? []).filter((r) => r.design_body_id).map((r) => [r.design_body_id as string, r]));
+  if (!want.size && !(rows ?? []).length) return fail("No body is marked Wood. Select a body and choose Wood under Fabrication first.");
+
+  const { data: asm } = await supabase.from("assemblies").select("id,fabrication_type,sort_order").eq("project_id", projectId).order("sort_order");
+  let assemblyId = (asm ?? []).find((a) => a.fabrication_type === "woodworking")?.id as string | undefined;
+  if (!assemblyId && want.size) {
+    const ins = await supabase.from("assemblies").insert({ project_id: projectId, name: "Wood parts", fabrication_type: "woodworking", sort_order: (asm ?? []).length }).select("id");
+    if (ins.error || (ins.data ?? []).length !== 1) return fail(ins.error?.message ?? "The wood section was not created.");
+    assemblyId = ins.data![0].id as string;
+  }
+  const { count } = await supabase.from("cut_list_items").select("id", { count: "exact", head: true }).eq("project_id", projectId);
+  let sort = count ?? 0;
+  let added = 0, changed = 0, kept = 0, flagged = 0;
+
+  for (const [bodyId, { b, synced }] of want) {
+    const have: Row | undefined = byBody.get(bodyId);
+    const dimEntries = Object.entries(synced.dims);
+    if (!have) {
+      const ins = await supabase
+        .from("cut_list_items")
+        .insert({ project_id: projectId, assembly_id: assemblyId, name: synced.name, material: synced.material || null, quantity: synced.quantity, sort_order: sort++, design_id: designId, design_body_id: bodyId, design_synced: synced })
+        .select("id");
+      if (ins.error) return fail(ins.error.code === "23505" ? CONFLICT : ins.error.message);
+      if ((ins.data ?? []).length !== 1) return fail(`"${b.name}" was not saved.`);
+      const itemId = ins.data![0].id as string;
+      const dd = await supabase.from("cut_item_dimensions").insert(dimEntries.map(([label, mm], i) => ({ cut_list_item_id: itemId, label, mm, inch: null, sort_order: i }))).select("id");
+      if (dd.error || (dd.data ?? []).length !== dimEntries.length) {
+        await supabase.from("cut_list_items").delete().eq("id", itemId);
+        return fail(dd.error?.message ?? `The sizes of "${b.name}" were not saved.`);
+      }
+      added++;
+      continue;
+    }
+    const was = (have.design_synced ?? {}) as CutSynced;
+    const patch: Record<string, unknown> = {};
+    if (have.name === was.name && have.name !== synced.name) patch.name = synced.name;
+    if (have.quantity === (was.quantity ?? null) && have.quantity !== synced.quantity) patch.quantity = synced.quantity;
+    if ((have.material ?? "") === (was.material ?? "") && (have.material ?? "") !== synced.material) patch.material = synced.material || null;
+    let touched = Object.keys(patch).length > 0;
+    const dimRows = (have.cut_item_dimensions ?? []) as { id: string; label: string; mm: number | null; sort_order: number }[];
+    for (const [label, mm] of dimEntries) {
+      const row = dimRows.find((x) => norm(x.label) === label);
+      if (!row) {
+        const ins = await supabase.from("cut_item_dimensions").insert({ cut_list_item_id: have.id, label, mm, inch: null, sort_order: dimRows.length }).select("id");
+        if (ins.error || (ins.data ?? []).length !== 1) return fail(ins.error?.message ?? `A size of "${have.name}" was not saved.`);
+        touched = true;
+        continue;
+      }
+      if (row.mm !== null && Math.abs(Number(row.mm) - mm) < 0.0005) continue;
+      const old = was.dims?.[label];
+      if (row.mm !== null && old !== undefined && Math.abs(Number(row.mm) - old) < 0.0005) {
+        const up = await supabase.from("cut_item_dimensions").update({ mm }).eq("id", row.id).select("id"); // inch is never touched
+        if (up.error || (up.data ?? []).length !== 1) return fail(up.error?.message ?? `A size of "${have.name}" was not saved.`);
+        touched = true;
+      } else kept++;
+    }
+    if (Object.keys(patch).length || touched || have.design_note || JSON.stringify(was) !== JSON.stringify(synced)) {
+      const up = await supabase.from("cut_list_items").update({ ...patch, design_synced: synced, design_note: null }).eq("id", have.id).select("id");
+      if (up.error) return fail(up.error.message);
+      if ((up.data ?? []).length !== 1) return fail(`"${have.name}" no longer exists. Try again.`);
+      if (touched) changed++;
+    }
+  }
+  // A row whose body was deleted or is no longer Wood is kept and flagged, never deleted.
+  for (const r of rows ?? []) {
+    if (r.design_body_id && want.has(r.design_body_id as string)) continue;
+    if (r.design_note) continue;
+    const note = "The design body behind this row was deleted or is no longer marked Wood. Keep or delete this row as you need.";
+    const up = await supabase.from("cut_list_items").update({ design_note: note, needs_review: true, review_note: r.needs_review && r.review_note ? `${r.review_note} | ${note}` : note }).eq("id", r.id).select("id");
+    if (up.error || (up.data ?? []).length !== 1) return fail(up.error?.message ?? `"${r.name}" could not be flagged.`);
+    flagged++;
+  }
+  await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", projectId);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}/cut-sheet`);
+  revalidatePath("/projects");
+  revalidatePath("/");
+  return { ok: true, data: { added, changed, kept, flagged } };
 }

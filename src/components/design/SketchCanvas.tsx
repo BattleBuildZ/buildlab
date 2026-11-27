@@ -47,7 +47,7 @@ function niceStep(ppm: number) {
 }
 
 export default function SketchCanvas({
-  profiles, onChange, snapOn, snapStep, height, onHeight, onDone, problem,
+  profiles, onChange, snapOn, snapStep, height, onHeight, onDone, problem, planeLabel,
 }: {
   profiles: Profile[];
   onChange: (p: Profile[]) => void;
@@ -57,6 +57,7 @@ export default function SketchCanvas({
   onHeight: (h: number) => void;
   onDone: () => void;
   problem: string | null;
+  planeLabel?: string;
 }) {
   const box = useRef<SVGSVGElement>(null);
   const [tool, setTool] = useState<Tool>(profiles.length ? "select" : "rect");
@@ -320,7 +321,7 @@ export default function SketchCanvas({
           <button type="button" className="ws-tool" onClick={fitAll}>Fit</button>
         </div>
         <div className="ws-tools">
-          <button type="button" className="ws-btn ws-btn-primary ws-btn-sm" onClick={onDone}>Done: back to 3D</button>
+          <button type="button" className="ws-btn ws-btn-primary ws-btn-sm" onClick={onDone}>Extrude: finish sketch</button>
         </div>
       </div>
 
@@ -380,13 +381,13 @@ export default function SketchCanvas({
           </form>
         ) : null}
       </div>
-      <p className="ws-in" style={{ padding: "6px 14px 0", margin: 0 }}>{hint} Grid: {step} mm.</p>
+      <p className="ws-in" style={{ padding: "6px 14px 0", margin: 0 }}>{planeLabel ? `Plane: ${planeLabel}. ` : ""}{hint} Grid: {step} mm.</p>
 
       <div className="sk-body">
         <fieldset className="ws-fieldset">
           <legend>Extrude</legend>
           <NumField label="Height" value={height} unit="mm" min={0.01} max={20000} showInches onCommit={onHeight} />
-          {problem ? <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p> : <p className="ws-in" style={{ margin: 0 }}>The sketch is extruded straight up from the bed (Z). Shapes marked as holes are cut out of the others.</p>}
+          {problem ? <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p> : <p className="ws-in" style={{ margin: 0 }}>The sketch is pushed out from its plane by this height. Shapes marked as holes are cut out of the others.</p>}
         </fieldset>
 
         <section aria-label="Shapes in this sketch">

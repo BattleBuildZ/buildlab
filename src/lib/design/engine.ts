@@ -8,7 +8,7 @@ import { MAX_DEPTH, type Body, type DesignDoc } from "./types";
 
 export type Api = ManifoldToplevel;
 export type BodyEval =
-  | { ok: true; mesh: BodyMesh; min: Tuple3; max: Tuple3; localSize: Tuple3; volume: number; triangles: number; components: number; outline?: number[][][] }
+  | { ok: true; mesh: BodyMesh; min: Tuple3; max: Tuple3; localSize: Tuple3; localMin: Tuple3; volume: number; triangles: number; components: number; outline?: number[][][] }
   | { ok: false; problem: string };
 
 export type EvalOptions = { outlines?: string[] };
@@ -124,6 +124,7 @@ export function evaluateDoc(api: Api, doc: DesignDoc, opts: EvalOptions = {}): M
         min: [wb.min[0], wb.min[1], wb.min[2]],
         max: [wb.max[0], wb.max[1], wb.max[2]],
         localSize: [lb.max[0] - lb.min[0], lb.max[1] - lb.min[1], lb.max[2] - lb.min[2]],
+        localMin: [lb.min[0], lb.min[1], lb.min[2]],
         volume: w.volume(),
         triangles: w.numTri(),
         components,

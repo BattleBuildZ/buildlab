@@ -38,6 +38,13 @@ export type BodyShape =
   | { kind: "combine"; op: CombineOp; children: string[] };
 export type BodyKind = BodyShape["kind"];
 
+// How a body is made. Wood goes to the project's cut list, 3D print goes to the Print Checklist, reference is only
+// there to see (a wall, a door, a hand). Older designs have no `method`; it is worked out from the printed flag.
+export type Method = "wood" | "print" | "reference";
+export const METHODS: Method[] = ["wood", "print", "reference"];
+export const METHOD_LABEL: Record<Method, string> = { wood: "Wood", print: "3D print", reference: "Reference" };
+export const methodOf = (b: { method?: Method; print: boolean }): Method => b.method ?? (b.print ? "print" : "reference");
+
 export type Body = {
   id: string;
   name: string;
@@ -49,7 +56,8 @@ export type Body = {
   rot: Vec; // degrees, turned about X, then Y, then Z
   scale: Vec; // factors along the body's own axes
   pivot: Vec; // a point in the body's own coordinates; 0,0,0 for the centred primitives
-  print: boolean; // include in "send to the print checklist"
+  print: boolean; // include in "send to the print checklist"; always the same as method === "print"
+  method?: Method;
   qty: number;
   material: string;
 } & BodyShape;
@@ -82,6 +90,7 @@ const bodyBase = {
   scale: z.object({ x: num(MIN_SCALE, MAX_SCALE), y: num(MIN_SCALE, MAX_SCALE), z: num(MIN_SCALE, MAX_SCALE) }),
   pivot: vec(MAX_POS),
   print: z.boolean(),
+  method: z.enum(["wood", "print", "reference"]).optional(),
   qty: z.number().int().min(1).max(999),
   material: z.string().trim().max(160),
 };

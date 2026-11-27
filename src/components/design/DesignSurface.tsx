@@ -1,15 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
-import { Status } from "@/components/workspace";
-import { BODY_KIND_LABEL, COMBINE_LABEL, round3, type Body } from "@/lib/design/types";
-import { mmToInDisplay } from "@/lib/model/types";
+import { useMemo } from "react";
+import { makeBoard, planeOf, PLANE_LABEL } from "@/lib/design/ops";
+import { round3, type Body } from "@/lib/design/types";
+import { IconCopy, IconIntersect, IconMove, IconResize, IconSketch, IconSubtract, IconTrash, IconUnion } from "./icons";
 import type { DesignEditor, ViewMode } from "./useDesignEditor";
-import { SNAP_STEPS } from "./useDesignEditor";
 
-const DesignScene = dynamic(() => import("./DesignScene"), { ssr: false, loading: () => <div className="ws-scene ws-stage-empty"><p>Loading 3D view…</p></div> });
-const SketchCanvas = dynamic(() => import("./SketchCanvas"), { ssr: false, loading: () => <div className="ws-scene ws-stage-empty"><p>Loading sketch…</p></div> });
+const DesignScene = dynamic(() => import("./DesignScene"), { ssr: false, loading: () => <div className="dx-scene"><p className="dx-stage-msg">Loading the 3D view…</p></div> });
+const SketchCanvas = dynamic(() => import("./SketchCanvas"), { ssr: false, loading: () => <div className="dx-sketch"><p className="dx-stage-msg">Loading the sketch…</p></div> });
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: "perspective", label: "3D" },
@@ -18,160 +17,115 @@ const VIEWS: { id: ViewMode; label: string }[] = [
   { id: "right", label: "Right" },
 ];
 
-const dimsOf = (b: Body, ed: DesignEditor) => {
-  const ev = ed.evals.get(b.id);
-  if (!ev) return "…";
-  if (!ev.ok) return "needs attention";
-  return `${[0, 1, 2].map((i) => parseFloat((ev.max[i] - ev.min[i]).toFixed(2))).join(" × ")} mm`;
-};
-
+// The middle of the editor: the 3D canvas (or the flat sketch), the commands for what is selected, and the view control.
 export default function DesignSurface({ ed }: { ed: DesignEditor }) {
-  const [touchMove, setTouchMove] = useState(false);
-  const [coarse, setCoarse] = useState(false);
-  const addMenu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const mq = window.matchMedia("(pointer: coarse)");
-    const set = () => { setCoarse(mq.matches); setTouchMove(!mq.matches); };
-    set();
-    mq.addEventListener("change", set);
-    return () => mq.removeEventListener("change", set);
-  }, []);
-  const addBody = (k: "box" | "cylinder" | "sphere" | "extrude") => { ed.add(k); if (addMenu.current) addMenu.current.open = false; };
-
   const sketching = ed.sketchId ? ed.doc.bodies.find((b) => b.id === ed.sketchId && b.kind === "extrude") : undefined;
-  const top = ed.doc.bodies.filter((b) => b.parent === null);
-  const canCombine = ed.checked.length >= 2;
-  const orderOf = (id: string) => ed.checked.indexOf(id) + 1;
+
+  const preview = useMemo(() => {
+    if (!ed.preview) return null;
+    const b = makeBoard(ed.doc, ed.preview.sx, ed.preview.sy, ed.preview.sz);
+    return { pos: b.pos, size: [ed.preview.sx, ed.preview.sy, ed.preview.sz] as [number, number, number] };
+  }, [ed.preview, ed.doc]);
 
   if (sketching && sketching.kind === "extrude") {
     const ev = ed.evals.get(sketching.id);
     return (
-      <SketchCanvas
-        key={sketching.id}
-        profiles={sketching.profiles}
-        onChange={(p) => ed.setProfiles(sketching.id, p)}
-        snapOn={ed.snapOn}
-        snapStep={ed.snapStep}
-        height={sketching.height}
-        onHeight={(h) => ed.setHeight(sketching.id, h)}
-        onDone={() => ed.openSketch(null)}
-        problem={ev && !ev.ok ? ev.problem : null}
-      />
+      <div className="dx-sketch">
+        <SketchCanvas
+          key={sketching.id}
+          profiles={sketching.profiles}
+          onChange={(p) => ed.setProfiles(sketching.id, p)}
+          snapOn={ed.snapOn}
+          snapStep={ed.snapStep}
+          height={sketching.height}
+          onHeight={(h) => ed.setHeight(sketching.id, h)}
+          onDone={() => ed.openSketch(null)}
+          problem={ev && !ev.ok ? ev.problem : null}
+          planeLabel={planeOf(sketching.rot) ? PLANE_LABEL[planeOf(sketching.rot)!] : "Custom plane"}
+        />
+      </div>
     );
   }
 
+  const sel = ed.selected;
+  const many = ed.selectedIds.length >= 2;
+  const byId = (id: string) => ed.doc.bodies.find((b) => b.id === id);
+  const movable = sel && !sel.parent && ed.evals.get(sel.id)?.ok;
+
   return (
-    <>
-      <div className="ws-panel-head ws-model-tools" style={{ borderBottom: "1px solid var(--ws-line)" }}>
-        <div className="ws-tools" role="toolbar" aria-label="Design tools">
-          <details className="ws-more" ref={addMenu}>
-            <summary className="ws-tool ws-tool-wide" aria-label="Add a body">+ Add</summary>
-            <div className="ws-more-panel">
-              <button type="button" onClick={() => addBody("extrude")}>Sketch and extrude</button>
-              <button type="button" onClick={() => addBody("box")}>Box</button>
-              <button type="button" onClick={() => addBody("cylinder")}>Cylinder or cone</button>
-              <button type="button" onClick={() => addBody("sphere")}>Sphere</button>
-            </div>
-          </details>
-          <button type="button" className="ws-tool" onClick={ed.undo} disabled={!ed.canUndo} aria-label="Undo">Undo</button>
-          <button type="button" className="ws-tool" onClick={ed.redo} disabled={!ed.canRedo} aria-label="Redo">Redo</button>
-        </div>
-        <div className="ws-tools" role="group" aria-label="Combine ticked bodies">
-          <button type="button" className="ws-tool ws-tool-wide" disabled={!canCombine} onClick={() => ed.combine("union")}>Union</button>
-          <button type="button" className="ws-tool ws-tool-wide" disabled={!canCombine} onClick={() => ed.combine("subtract")}>Subtract</button>
-          <button type="button" className="ws-tool ws-tool-wide" disabled={!canCombine} onClick={() => ed.combine("intersect")}>Intersect</button>
-        </div>
-        <div className="ws-tools" role="group" aria-label="View">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" className="ws-tool" aria-pressed={ed.view === v.id} onClick={() => ed.setView(v.id)}>{v.label}</button>
-          ))}
-          <button type="button" className="ws-tool" onClick={ed.fit} aria-label="Fit all bodies in view">Fit</button>
-        </div>
-        <div className="ws-tools" role="group" aria-label="Snapping">
-          <button type="button" className="ws-tool" aria-pressed={ed.snapOn} onClick={() => ed.setSnapOn(!ed.snapOn)}>Snap {ed.snapOn ? "on" : "off"}</button>
-          <label className="ws-snap">
-            <span className="ws-sr">Snap step in millimetres</span>
-            <select className="select" value={ed.snapStep} onChange={(e) => ed.setSnapStep(Number(e.target.value))} disabled={!ed.snapOn} aria-label="Snap step in millimetres">
-              {SNAP_STEPS.map((s) => <option key={s} value={s}>{s} mm ({mmToInDisplay(s)} in)</option>)}
-            </select>
-          </label>
-          {coarse ? <button type="button" className="ws-tool" aria-pressed={touchMove} onClick={() => setTouchMove(!touchMove)}>{touchMove ? "Touch: moves view" : "Touch: scrolls page"}</button> : null}
-        </div>
-      </div>
+    <div className="dx-stage">
+      <DesignScene
+        bodies={ed.doc.bodies}
+        evals={ed.evals}
+        selectedIds={ed.selectedIds}
+        tool={ed.tool}
+        view={ed.view}
+        fitNonce={ed.fitNonce}
+        fitSelNonce={ed.fitSelNonce}
+        snapOn={ed.snapOn}
+        snapStep={ed.snapStep}
+        units={ed.units}
+        keepProportions={ed.keepProportions}
+        multi={ed.multi}
+        preview={preview}
+        onSelect={ed.select}
+        onPose={ed.setPose}
+        onDim={ed.dim}
+        onNudge={(id, d) => { const b = byId(id); if (b) ed.move(id, { x: round3(b.pos.x + d.x), y: round3(b.pos.y + d.y), z: round3(b.pos.z + d.z) }); }}
+        onCancelTool={() => { if (ed.tool !== "select") ed.setTool("select"); else if (ed.selectedIds.length) ed.setSelection([]); }}
+      />
 
-      <div className="ws-scene-wrap">
-        <DesignScene
-          bodies={ed.doc.bodies}
-          evals={ed.evals}
-          selectedId={ed.selectedId}
-          view={ed.view}
-          fitNonce={ed.fitNonce}
-          snapOn={ed.snapOn}
-          snapStep={ed.snapStep}
-          touchMove={touchMove}
-          onSelect={ed.select}
-          onMove={ed.move}
-          onNudge={(id, d) => { const b = ed.doc.bodies.find((x) => x.id === id); if (b) ed.move(id, { x: round3(b.pos.x + d.x), y: round3(b.pos.y + d.y), z: round3(b.pos.z + d.z) }); }}
-        />
-        {ed.engine === "loading" ? <div className="ws-scene-hint" role="status">Starting the geometry engine…</div> : null}
-        {ed.engine === "failed" ? <div className="ws-scene-hint" role="alert"><b>The geometry engine could not start.</b> Check your connection and reload. Your design is safe and still saved.</div> : null}
-        {ed.engine === "ready" && ed.doc.bodies.length === 0 ? <div className="ws-scene-hint" role="note"><b>Empty design.</b> Use + Add. Start with Sketch and extrude to draw an outline, or add a box, cylinder or sphere. Everything is in millimetres.</div> : null}
-      </div>
+      {ed.engine === "loading" ? <p className="dx-stage-msg" role="status">Starting the geometry engine…</p> : null}
+      {ed.engine === "failed" ? <p className="dx-stage-msg" role="alert"><b>The geometry engine could not start.</b> Check your connection and reload. Your design is safe and still saved.</p> : null}
+      {ed.engine === "ready" && ed.doc.bodies.length === 0 && !ed.preview ? <p className="dx-stage-msg" role="note"><b>Empty design.</b> Use Add Part to place a board, box, cylinder or sphere, or Sketch to draw an outline and extrude it. Everything is in millimetres.</p> : null}
 
-      <section aria-label="Bodies in the design" className="ws-objects">
-        <div className="ws-objects-head">
-          <span className="ws-label">Bodies ({ed.doc.bodies.length})</span>
-          {ed.selected ? <a className="ws-btn ws-btn-sm ws-only-narrow" href="#ws-inspector">Edit {ed.selected.name} ↓</a> : null}
-          <span className="ws-label">
-            {ed.checked.length >= 2 ? `${ed.checked.length} ticked. Subtract keeps #1 and cuts out the rest.` : "Tick two or more to union, subtract or intersect"}
-            {ed.checked.length ? <button type="button" className="ws-btn ws-btn-sm" style={{ marginLeft: 8 }} onClick={ed.clearChecked}>Clear ticks</button> : null}
-          </span>
+      {/* commands for what is selected */}
+      {sel ? (
+        <div className="dx-ctx" role="toolbar" aria-label={`Commands for ${sel.name}`}>
+          <span className="dx-ctx-info"><b>{sel.name}</b></span>
+          <span className="dx-ctx-sep" />
+          <button type="button" className="dx-ctx-btn" aria-pressed={ed.tool === "move"} disabled={!movable} onClick={() => ed.setTool(ed.tool === "move" ? "select" : "move")}><IconMove />Move / Rotate</button>
+          <button type="button" className="dx-ctx-btn" aria-pressed={ed.tool === "resize"} onClick={() => ed.setTool(ed.tool === "resize" ? "select" : "resize")}><IconResize />Resize</button>
+          <button type="button" className="dx-ctx-btn" onClick={() => ed.duplicate(sel.id)}><IconCopy />Duplicate</button>
+          {sel.kind === "extrude" ? <button type="button" className="dx-ctx-btn" onClick={() => ed.openSketch(sel.id)}><IconSketch />Edit sketch</button> : null}
+          {sel.kind === "combine" ? <button type="button" className="dx-ctx-btn" onClick={() => ed.release(sel.id)}>Release pieces</button> : null}
+          <button type="button" className="dx-ctx-btn dx-ctx-danger" aria-label={`Delete ${sel.name}`} onClick={() => ed.remove(sel.id)}><IconTrash />Delete</button>
+          {sel.parent ? <span className="dx-ctx-info">Inside a combine. Select the combine to move it.</span> : null}
         </div>
-        {top.length === 0 ? (
-          <p className="ws-count-empty" style={{ padding: "8px 14px", margin: 0 }}>Nothing in this design yet.</p>
-        ) : (
-          <ul className="ws-object-list">
-            {top.map((b) => (
-              <BodyRow key={b.id} b={b} ed={ed} depth={0} order={orderOf(b.id)} dims={dimsOf(b, ed)} />
-            ))}
-          </ul>
-        )}
-        {ed.notice ? <p className="error" role="alert" style={{ margin: "8px 14px" }}>{ed.notice}</p> : null}
-        {ed.save === "error" ? (
-          <div className="error" role="alert" style={{ margin: "8px 14px" }}>
-            <Status kind="blocked" label="The design is not saved" /> {ed.saveError}
-            <button type="button" className="ws-btn ws-btn-sm" style={{ marginLeft: 10 }} onClick={ed.retrySave}>Retry save</button>
-          </div>
-        ) : null}
-      </section>
-    </>
+      ) : many ? <CombineBar ed={ed} /> : null}
+
+      <div className="dx-view" role="group" aria-label="View and framing">
+        {VIEWS.map((v) => <button key={v.id} type="button" aria-pressed={ed.view === v.id} onClick={() => ed.setView(v.id)}>{v.label}</button>)}
+        <button type="button" onClick={ed.fit} aria-label="Fit all bodies in view">Fit all</button>
+        <button type="button" disabled={ed.selectedIds.length === 0} onClick={ed.fitSelection} aria-label="Fit the selection in view"><span className="dx-wide-only">Fit </span>selection</button>
+      </div>
+    </div>
   );
 }
 
-function BodyRow({ b, ed, depth, order, dims }: { b: Body; ed: DesignEditor; depth: number; order: number; dims: string }) {
-  const kids = b.kind === "combine" ? b.children.map((c) => ed.doc.bodies.find((x) => x.id === c)).filter((x): x is Body => Boolean(x)) : [];
-  const solid = ed.solids.get(b.id);
-  const ev = ed.evals.get(b.id);
+// Shown when two or more bodies are selected: who is kept, who cuts, and the three ways to combine them.
+function CombineBar({ ed }: { ed: DesignEditor }) {
+  const items = ed.selectedIds.map((id) => ed.doc.bodies.find((b) => b.id === id)).filter((b): b is Body => Boolean(b));
+  const usable = ed.checked.length >= 2;
+  const inCombine = items.filter((b) => b.parent !== null);
   return (
-    <>
-      <li className="ws-object" data-hidden={b.hidden ? "true" : "false"} style={{ paddingLeft: depth * 22 }}>
-        {depth === 0 ? (
-          <label className="ws-tick" title="Tick to union, subtract or intersect">
-            <input type="checkbox" checked={order > 0} onChange={() => ed.toggleChecked(b.id)} aria-label={`Tick ${b.name} for union, subtract or intersect`} />
-            {order > 0 ? <span className="ws-tick-n" aria-hidden="true">{order}</span> : null}
-          </label>
-        ) : <span className="ws-tick" aria-hidden="true" />}
-        <button type="button" className="ws-object-main" aria-pressed={ed.selectedId === b.id} onClick={() => ed.select(b.id)}>
-          <span className="ws-swatch" data-m={b.print ? "print" : b.kind === "combine" ? "wood" : "reference"} aria-hidden="true" />
-          <span className="ws-object-text">
-            <b>{b.name}</b>
-            <span className="ws-tile-sub ws-num">{BODY_KIND_LABEL[b.kind]}{b.kind === "combine" ? ` · ${COMBINE_LABEL[b.op]}` : ""}{b.print ? ` · printed × ${b.qty}` : ""}</span>
-            <span className="ws-tile-sub ws-num">{dims}{ev && !ev.ok ? ` · ${ev.problem}` : ""}{depth === 0 && solid && !solid.closed ? " · not a closed solid" : ""}</span>
-          </span>
-        </button>
-        <button type="button" className="ws-btn ws-btn-sm" aria-pressed={b.hidden} aria-label={`${b.hidden ? "Show" : "Hide"} ${b.name}`} onClick={() => ed.toggleHidden(b.id)}>{b.hidden ? "Show" : "Hide"}</button>
-      </li>
-      {kids.map((k) => <BodyRow key={k.id} b={k} ed={ed} depth={depth + 1} order={0} dims={dimsOf(k, ed)} />)}
-    </>
+    <div className="dx-ctx" role="toolbar" aria-label="Combine the selected bodies" style={{ flexDirection: "column", alignItems: "stretch" }}>
+      <div className="dx-combine-row">
+        {items.map((b, i) => (
+          <button key={b.id} type="button" className="dx-chip" data-role={i === 0 ? "keep" : "cut"} onClick={() => ed.makeKeep(b.id)} title={i === 0 ? "Subtract keeps this body" : "Click to keep this body instead"}>
+            <i>{i === 0 ? "KEEP" : "CUT"}</i>{b.name}
+          </button>
+        ))}
+        <button type="button" className="dx-ctx-btn" onClick={ed.clearChecked}>Clear</button>
+      </div>
+      <div className="dx-combine-row">
+        <button type="button" className="dx-ctx-btn" disabled={!usable} onClick={() => void ed.combine("union")}><IconUnion />Union</button>
+        <button type="button" className="dx-ctx-btn" disabled={!usable} onClick={() => void ed.combine("subtract")}><IconSubtract />Subtract</button>
+        <button type="button" className="dx-ctx-btn" disabled={!usable} onClick={() => void ed.combine("intersect")}><IconIntersect />Intersect</button>
+      </div>
+      <p className="dx-ctx-info" style={{ margin: 0, textAlign: "center" }}>
+        {inCombine.length ? "A body that is already inside a combine cannot be used again." : "Subtract keeps the blue body and cuts the orange ones out of it. Click a name to change which is kept."}
+      </p>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 // Pure edit operations and undo/redo history for a design. No React and no browser APIs, so they are unit tested.
+import { rotateVec } from "./frame";
 import { bounds, profilePolygon } from "./sketch";
-import { BODY_KIND_LABEL, COMBINE_LABEL, MAX_BODIES, MAX_PROFILES, round3, type Body, type BodyKind, type CombineOp, type DesignDoc, type Profile, type Vec } from "./types";
+import { BODY_KIND_LABEL, COMBINE_LABEL, MAX_BODIES, MAX_PROFILES, round3, type Body, type BodyKind, type CombineOp, type DesignDoc, type Method, type Profile, type Vec } from "./types";
 
 export const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
 
@@ -50,6 +51,7 @@ export function makeBody(doc: DesignDoc, kind: Exclude<BodyKind, "combine">): Bo
     scale: { ...ONE },
     pivot: { ...ZERO },
     print: false,
+    method: "reference" as Method,
     qty: 1,
     material: "",
   };
@@ -60,6 +62,32 @@ export function makeBody(doc: DesignDoc, kind: Exclude<BodyKind, "combine">): Bo
     case "extrude": return { ...base, kind, profiles: [], height: 10, pos: { x: 0, y: 0, z: 5 }, pivot: { x: 0, y: 0, z: 5 } };
   }
 }
+
+// A board: a box with a length, width and thickness in mm, lying flat on the bed, made of wood.
+export function makeBoard(doc: DesignDoc, sx: number, sy: number, sz: number): Body {
+  const b = makeBody(doc, "box") as Extract<Body, { kind: "box" }>;
+  return { ...b, name: nameFor(doc, "Board"), method: "wood", sx, sy, sz, pos: { x: nextX(doc, sx), y: 0, z: round3(sz / 2) } };
+}
+
+export type SketchPlane = "top" | "front" | "right";
+export const PLANE_LABEL: Record<SketchPlane, string> = { top: "Top (X across, Y up)", front: "Front (X across, Z up)", right: "Right (Y across, Z up)" };
+// Where a sketch plane sits: the body's own X and Y become these world directions. The shape grows along the body's own Z.
+export const PLANE_ROT: Record<SketchPlane, Vec> = { top: { x: 0, y: 0, z: 0 }, front: { x: 90, y: 0, z: 0 }, right: { x: 90, y: 0, z: 90 } };
+
+export function planeOf(rot: Vec): SketchPlane | null {
+  for (const p of Object.keys(PLANE_ROT) as SketchPlane[]) { const r = PLANE_ROT[p]; if (r.x === rot.x && r.y === rot.y && r.z === rot.z) return p; }
+  return null;
+}
+
+export function makeSketch(doc: DesignDoc, plane: SketchPlane): Body {
+  const b = makeBody(doc, "extrude");
+  const rot = PLANE_ROT[plane];
+  return { ...b, rot: { ...rot } };
+}
+
+export const setMethod = (doc: DesignDoc, id: string, method: Method): DesignDoc => updateBody(doc, id, { method, print: method === "print" });
+
+export const setPose = (doc: DesignDoc, id: string, pose: { pos?: Vec; rot?: Vec }): DesignDoc => updateBody(doc, id, pose);
 
 export const addBody = (doc: DesignDoc, b: Body): DesignDoc => (doc.bodies.length >= MAX_BODIES ? doc : { ...doc, bodies: [...doc.bodies, b] });
 
@@ -95,10 +123,11 @@ export function combineBodies(doc: DesignDoc, ids: string[], op: CombineOp, pivo
     scale: { ...ONE },
     pivot: { ...pivot },
     print: first.print,
+    method: first.method,
     qty: first.qty,
     material: first.material,
   };
-  const bodies = doc.bodies.map((b) => (uniq.includes(b.id) ? { ...b, parent: id, print: false } : b)) as Body[];
+  const bodies = doc.bodies.map((b) => (uniq.includes(b.id) ? { ...b, parent: id, print: false, method: b.method === "print" ? ("reference" as Method) : b.method } : b)) as Body[];
   return { doc: { ...doc, bodies: [...bodies, body] }, id };
 }
 
@@ -189,7 +218,8 @@ export function setProfiles(doc: DesignDoc, id: string, profiles: Profile[]): De
     const bb = bounds(next.filter((p) => !p.hole).map((p) => profilePolygon(p)));
     if (bb) {
       const c = { x: round3((bb.min[0] + bb.max[0]) / 2), y: round3((bb.min[1] + bb.max[1]) / 2), z: round3(b.height / 2) };
-      return updateBody(doc, id, { profiles: next, pivot: c, pos: c } as Partial<Body>);
+      // The sketch plane runs through the origin, so the centre lands at the body's turn of c (the same as c for a top sketch).
+      return updateBody(doc, id, { profiles: next, pivot: c, pos: rotateVec(c, b.rot) } as Partial<Body>);
     }
   }
   return updateBody(doc, id, { profiles: next } as Partial<Body>);

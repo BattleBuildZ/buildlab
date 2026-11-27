@@ -50,7 +50,11 @@ export default function AppShell({ email, children }: { email: string; children:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Inside a design the global sidebar folds away: the editor's own header has a "3D Designs" back control.
+  const bare = /^\/tools\/designs\/[^/]+$/.test(pathname);
   const isActive = (i: Item) => (i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(i.href + "/"));
+
+  if (bare) return <main id="main" className="main-bare">{children}</main>;
 
   return (
     <div className="shell">
@@ -102,7 +106,7 @@ export default function AppShell({ email, children }: { email: string; children:
         </div>
       </aside>
 
-      <main className={pathname.endsWith("/workbench") || /^\/tools\/designs\/[^/]+$/.test(pathname) ? "main main-wide" : "main"} id="main">
+      <main className={pathname.endsWith("/workbench") ? "main main-wide" : "main"} id="main">
         {children}
       </main>
     </div>

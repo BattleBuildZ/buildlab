@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { attachDesign, previewDesignParts, sendDesignParts, type DesignPartsPreview } from "@/app/(app)/tools/designs/actions";
+import { attachDesign, previewDesignParts, sendDesignCutList, sendDesignParts, type DesignPartsPreview } from "@/app/(app)/tools/designs/actions";
 import Modal from "@/components/Modal";
 import { evaluateDoc } from "@/lib/design/engine";
 import { objFile, outlineDxf, outlineSvg, polygonPaths, sketchPaths, threeMf, type NamedTris } from "@/lib/design/export";
 import { toPrintFrame, triBounds, trisOf } from "@/lib/design/mesh";
 import { loadManifold } from "@/lib/design/wasm";
+import { cutCsv, cutRows } from "@/lib/design/cutlist";
 import type { Body } from "@/lib/design/types";
 import { checkMesh, stlBinary } from "@/lib/model/geometry";
 import { zipStore } from "@/lib/model/zip";
@@ -118,7 +119,7 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
   return (
     <div className="ws-body">
       <div>
-        <h2>Export</h2>
+        <h2>Export files</h2>
         <p className="ws-in" style={{ margin: "4px 0 0" }}>All files are in millimetres. STL files start at the bed corner and are checked to be closed solids first.</p>
       </div>
 
@@ -154,11 +155,13 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
         </div>
       </fieldset>
 
+      <CutListPart ed={ed} designId={designId} designName={designName} projectId={projectId} onNote={(n, e) => { setNote(n); setError(e); }} />
+
       {error ? <p className="error" role="alert" style={{ margin: 0 }}>{error}</p> : null}
       {note ? <p className="ws-in" role="status" style={{ margin: 0 }}>{note}</p> : null}
 
       <div>
-        <h2>Project</h2>
+        <h2>Project and 3D printing</h2>
         <p className="ws-in" style={{ margin: "4px 0 0" }}>Attach this design to a project to send its printed parts to that project&apos;s Print Checklist.</p>
       </div>
       <fieldset className="ws-fieldset" disabled={busy}>
@@ -195,6 +198,45 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
 
       <SendDialog open={open} onClose={() => setOpen(false)} ed={ed} designId={designId} projectId={projectId} projectName={project?.name ?? ""} trisFor={trisFor} />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ wood cut list */
+
+function CutListPart({ ed, designId, designName, projectId, onNote }: { ed: DesignEditor; designId: string; designName: string; projectId: string | null; onNote: (note: string | null, error: string | null) => void }) {
+  const { rows, problems } = cutRows(ed.doc, ed.evals);
+  const ready = ed.engine === "ready" && ed.current;
+  const [busy, setBusy] = useState(false);
+  const saved = !ed.dirty && ed.save !== "saving";
+  async function sendToProject() {
+    setBusy(true);
+    try {
+      const r = await sendDesignCutList(designId, ed.revision, rows.map((x) => ({ bodyId: x.id, dims: x.dims })));
+      if (!r.ok || !r.data) { onNote(null, r.ok ? "The cut list was not sent." : r.error); return; }
+      const { added, changed, kept, flagged } = r.data;
+      onNote(`Project cut list updated: ${added} added, ${changed} changed${kept ? `, ${kept} hand-edited size${kept === 1 ? "" : "s"} left as you set ${kept === 1 ? "it" : "them"}` : ""}${flagged ? `, ${flagged} flagged for review` : ""}.`, null);
+    } catch {
+      onNote(null, "The cut list could not be sent. Check your connection and try again.");
+    } finally { setBusy(false); }
+  }
+  return (
+    <fieldset className="ws-fieldset" disabled={!ready}>
+      <legend>Wood cut list ({rows.length})</legend>
+      {rows.length === 0 && problems.length === 0 ? <p className="ws-in" style={{ margin: 0 }}>No body is marked Wood. Select a body and choose Wood under Fabrication. Boards added with Add Part are wood already.</p> : null}
+      {rows.length ? (
+        <ul className="ws-plan" style={{ maxHeight: 180 }}>
+          {rows.map((r) => <li key={r.id}><b>{r.name}</b> × {r.qty}{r.material ? ` · ${r.material}` : ""} <span className="ws-num">· {r.dims.map((d) => `${parseFloat(d.mm.toFixed(3))}`).join(" × ")} mm ({r.dims.map((d) => `${parseFloat((d.mm / 25.4).toFixed(4))}`).join(" × ")} in)</span></li>)}
+        </ul>
+      ) : null}
+      {problems.length ? <p className="error" role="alert" style={{ margin: 0 }}>Left out: {problems.map((p) => `${p.name} (${p.why})`).join("; ")}.</p> : null}
+      {!projectId && rows.length ? <p className="ws-in" style={{ margin: 0 }}>Attach this design to a project below to send the list to that project&apos;s cut list.</p> : null}
+      <div className="ws-actions" style={{ margin: 0 }}>
+        <button type="button" className="ws-btn ws-btn-sm" disabled={rows.length === 0} onClick={() => { download(`${safe(designName)}-cut-list.csv`, cutCsv(rows), "text/csv"); onNote("Cut list exported. It has separate millimetre and inch columns, and sizes are along each part's own axes.", null); }}>Export cut list (CSV)</button>
+        <button type="button" className="ws-btn ws-btn-primary ws-btn-sm" disabled={!projectId || !saved || busy || (rows.length === 0 && problems.length === 0)} onClick={() => void sendToProject()}>{busy ? "Sending…" : "Update the project cut list"}</button>
+        {projectId ? <Link className="ws-btn ws-btn-sm" href={`/projects/${projectId}/cut-sheet`}>Open the project cut sheet</Link> : null}
+        {projectId ? <Link className="ws-btn ws-btn-sm" href={`/projects/${projectId}/instructions`}>Build instructions</Link> : null}
+      </div>
+    </fieldset>
   );
 }
 

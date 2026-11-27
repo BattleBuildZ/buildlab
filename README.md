@@ -15,6 +15,7 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | W1–W2 | Workshop-instrument design system and the project Workbench (split work surface / inspector / checklist) | built (no new SQL) |
 | W3 | 3D model in the Workbench: board / box / cylinder pieces in mm, cut list from the model, CSV and print cut sheet, STL export into the Print Checklist, draft build steps, printable instructions | built; **needs migration 0004** before the new buttons work |
 | D1 | **3D Designs** tool (Tools sidebar): separate from projects. 2D vector sketch (lines, arcs, rectangle, circle, polygon, exact mm values) then extrude; box / cylinder / cone / sphere; move, rotate, scale; union, subtract, intersect; attach to a project and send printed parts to its Print Checklist; export STL, 3MF, OBJ, SVG, DXF | built and tested locally; **needs migration 0005** |
+| D2 | **3D editor redesign**: canvas-first layout (rail: Sketch / Add Part / Items; Items and Properties drawers; mm/in and snap bar), typed size labels on the part, resize handles, move and turn gizmos (one undo per drag), Board-first Add Part, sketch planes (Top / Front / Right), KEEP / CUT combine with failed-combine protection, Wood / 3D print / Reference per body, a Make dialog (STL, cut list CSV, project cut list, Print Checklist) | built and tested locally; **needs migration 0006** for "Update the project cut list" |
 | 6 | Project / electronics integration | not built |
 | 7 | Automated test bench | later |
 
@@ -100,6 +101,14 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
   print files, and `draft_key` on phases and steps. Projects without a model, and the project page itself, work before 0004 is run; the new buttons say what is missing.
 - Code: `src/lib/model/` (geometry, STL, planning, draft steps, CSV, zip), `src/components/model/`, `src/app/(app)/projects/[id]/model-actions.ts`.
   Unit tests: `npm test` (Vitest).
+
+## 3D editor redesign (design phase D2)
+
+- Open a design and the sidebar folds away; the header has Back to 3D Designs, the name, save status, Undo, Redo, Properties and Make.
+- Size labels on the part are typed in the display unit (mm or in, fractions like 3/4 accepted). Geometry is always stored in mm. Changing thickness never changes length or width.
+- Every body has a fabrication method: Wood (cut list), 3D print (Print Checklist) or Reference. Wood sizes are measured along the part's own axes, so turning a board never changes its cut dimensions.
+- Make > Update the project cut list adds Wood bodies to the attached project's cut list (migration 0006). Rows you edited by hand are kept; rows whose body was removed are flagged, never deleted.
+- Geometry engine changes: only `BodyEval.localMin` was added. No manifold changes.
 
 ## 3D Designs tool (design phase D1)
 

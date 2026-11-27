@@ -1,4 +1,5 @@
 import "@/app/workspace.css";
+import "@/app/design-editor.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import DesignEditor from "@/components/design/DesignEditor";
