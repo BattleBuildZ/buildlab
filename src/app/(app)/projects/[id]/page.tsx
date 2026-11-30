@@ -89,6 +89,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     supabase.from("designs").select("id,name,updated_at").eq("project_id", id).order("updated_at", { ascending: false }),
     supabase.from("print_parts").select("id,design_id,design_note").eq("project_id", id).or("design_id.not.is.null,design_note.not.is.null"),
   ]);
+  // Electronics project details, if this project has them. Tolerant like the reads above: before migration 0007 the table is absent.
+  const el = await supabase.from("electronics_projects").select("code").eq("project_id", id).maybeSingle();
+  const elecCode = el.error ? null : ((el.data?.code as string | undefined) ?? null);
   const designs: AttachedDesign[] | null = ds.error ? null : (ds.data ?? []).map((r) => ({ id: r.id as string, name: r.name as string, updated: r.updated_at as string }));
   const designParts = dp.error ? [] : (dp.data ?? []);
   const modelItemIds = mc.error ? [] : (mc.data ?? []).map((r) => r.id as string);
@@ -126,6 +129,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             {types.map((t) => (
               <span key={t} className={`badge ${FABRICATION_BADGE[t]}`}>{FABRICATION_LABEL[t]}</span>
             ))}
+            {elecCode ? <Link className="badge badge-type" href={`/electronics/projects/${project.id}`}>{elecCode} · Experiments and components</Link> : null}
           </div>
         </div>
         </div>

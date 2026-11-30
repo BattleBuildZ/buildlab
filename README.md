@@ -16,7 +16,8 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | W3 | 3D model in the Workbench: board / box / cylinder pieces in mm, cut list from the model, CSV and print cut sheet, STL export into the Print Checklist, draft build steps, printable instructions | built; **needs migration 0004** before the new buttons work |
 | D1 | **3D Designs** tool (Tools sidebar): separate from projects. 2D vector sketch (lines, arcs, rectangle, circle, polygon, exact mm values) then extrude; box / cylinder / cone / sphere; move, rotate, scale; union, subtract, intersect; attach to a project and send printed parts to its Print Checklist; export STL, 3MF, OBJ, SVG, DXF | built and tested locally; **needs migration 0005** |
 | D2 | **3D editor redesign**: canvas-first layout (rail: Sketch / Add Part / Items; Items and Properties drawers; mm/in and snap bar), typed size labels on the part, resize handles, move and turn gizmos (one undo per drag), Board-first Add Part, sketch planes (Top / Front / Right), KEEP / CUT combine with failed-combine protection, Wood / 3D print / Reference per body, a Make dialog (STL, cut list CSV, project cut list, Print Checklist) | built and tested locally; **needs migration 0006** for "Update the project cut list" |
-| 6 | Project / electronics integration | not built |
+| E1 | **Electronics Projects** (Electronics sidebar): project code (ELEC-001…), platform, firmware, difficulty, status; the ESPHome Vacuum Center template with its 8 experiments and 10 completion criteria as check-off lists; components needed from inventory with owned vs to-buy; tabs you can switch on or off; linked from the normal project page for build steps, files and the cut list | built and tested locally; **needs migration 0007** |
+| 6 | Project / electronics integration | partly built (E1) |
 | 7 | Automated test bench | later |
 
 Plan-PDF extraction for **Sourced** projects is not implemented. Sourced projects are created empty.
@@ -110,6 +111,13 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
 - Make > Update the project cut list adds Wood bodies to the attached project's cut list (migration 0006). Rows you edited by hand are kept; rows whose body was removed are flagged, never deleted.
 - Geometry engine changes: only `BodyEval.localMin` was added. No manifold changes.
 
+## Electronics Projects (electronics phase E1)
+
+- Electronics > Electronics Projects lists them. New project: blank, or the ESPHome Vacuum Center template (ELEC-001) with 8 experiments and 10 completion criteria. Expected results are left empty on purpose.
+- Each project has Components (needed vs on hand, with what to buy), Experiments (step check-off, status, expected and actual result, notes), Completion criteria (check-off) and Details. Any tab can be switched off under Details.
+- Experiments are stored per project (`project_experiments`), not as Test Bench runs, because Test Bench runs belong to one inventory component.
+- Stock is not reserved or deducted yet. Needs migration 0007; before it runs the page says so.
+
 ## 3D Designs tool (design phase D1)
 
 - Sidebar: Tools, 3D Designs (`/tools/designs`). Designs are saved per account, not tied to a project, and open on any device. A design can be attached to one project.
@@ -135,7 +143,7 @@ Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `
 ## Database tests
 
 `supabase/tests/` runs the migrations against plain Postgres with a small Supabase stub (never apply the stub to a real project):
-`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql` and `03_designs.sql`.
+`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql` and `05_electronics_projects.sql`.
 
 ## Deleting data
 

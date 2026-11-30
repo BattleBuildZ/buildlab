@@ -18,6 +18,7 @@ const NAV: Group[] = [
   {
     label: "Electronics",
     items: [
+      { href: "/electronics/projects", label: "Electronics Projects", sub: true },
       { href: "/electronics/inventory", label: "Component Inventory", sub: true },
       { href: "/electronics/test-bench", label: "Test Bench", sub: true },
       { href: "/electronics/history", label: "Test History", sub: true },
