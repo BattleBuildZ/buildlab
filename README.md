@@ -18,7 +18,8 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | D2 | **3D editor redesign**: canvas-first layout (rail: Sketch / Add Part / Items; Items and Properties drawers; mm/in and snap bar), typed size labels on the part, resize handles, move and turn gizmos (one undo per drag), Board-first Add Part, sketch planes (Top / Front / Right), KEEP / CUT combine with failed-combine protection, Wood / 3D print / Reference per body, a Make dialog (STL, cut list CSV, project cut list, Print Checklist) | built and tested locally; **needs migration 0006** for "Update the project cut list" |
 | E1 | **Electronics Projects** (Electronics sidebar): project code (ELEC-001…), platform, firmware, difficulty, status; the ESPHome Vacuum Center template with its 8 experiments and 10 completion criteria as check-off lists; components needed from inventory with owned vs to-buy; tabs you can switch on or off; linked from the normal project page for build steps, files and the cut list | built and tested locally; **needs migration 0007** |
 | E2 | **GPIO Manager, phase 1** (GPIO tab in each electronics project): pick the board, interactive pin diagram, what each pin can do and its restrictions, connections table, assign / draft / acknowledge warnings, validation, wired / ready / passed / failed / retest status, pin test results, ELEC-001 connection list | built and tested locally; **needs migration 0008** |
-| 6 | Project / electronics integration | partly built (E1, E2) |
+| E3 | **Guided setup** in the GPIO tab: pick a part (push button, limit switch, LED, illuminated button, HC-SR04, I2C device, motor driver) and get recommended pins with reasons, a wiring diagram, numbered wiring steps, ESPHome YAML and test steps; asks instead of guessing when a fact is missing | built and tested locally; no new SQL (uses migration 0008) |
+| 6 | Project / electronics integration | partly built (E1, E2, E3) |
 | 7 | Automated test bench | later |
 
 Plan-PDF extraction for **Sourced** projects is not implemented. Sourced projects are created empty.
@@ -126,8 +127,20 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
 - **Checks** (advice only): blocked = missing pin, flash pins, output on an input-only pin, unsupported function, shared pin (except one I2C bus), 5 V signal on a 3.3 V board, motor signal with no boot state. Warnings = strapping, USB, PSRAM, ADC2 with Wi-Fi, onboard parts, no internal pull, motor driver reminders. A warning can be accepted with a written reason.
 - Status per connection: not assigned, assigned, wired, ready for testing, passed, failed, retest required. Changing a pin after a test sets Retest required, keeps the old result, and flags a linked passed experiment for retest. Test results are append-only.
 - ELEC-001: "Add the ELEC-001 connection list" adds the specification's connections without pins. Final pins stay pending until the board, actuator and driver are chosen.
-- Not built yet (later phases): guided connection wizard and pin recommendations, wiring diagrams, power rails, configuration versions, ESPHome YAML, exports, pin test photos.
+- Not built yet (later phases): power rails and power documentation, configuration versions, YAML import and export, whole-project ESPHome files, exports, pin test photos.
 - Needs migration 0008.
+
+### Guided setup (E3)
+
+- **Guided setup** button in the GPIO tab, and **Guide me** on any connection that has no pin yet (for example the ELEC-001 list). Five steps: choose a part, about your part, pick pins, wire it, ESPHome config and test.
+- Parts live in `src/lib/gpio/parts.ts`; the pin recommender is `src/lib/gpio/recommend.ts` and uses the same rules that validate a saved connection, so a recommended pin never fails to save. Each pin shows why it was chosen, what to watch out for, other pins that work, and the pins ruled out with the reason (advanced, on request).
+- **It asks instead of guessing.** HC-SR04 needs the variant (the classic echo is 5 V and gets a 1 kΩ / 2 kΩ divider on a 3.3 V board). An I2C device needs model, address, supply voltage, data-line voltage and whether it has pull-ups. A motor driver needs its model, input logic level, the actuator's voltage and current, and a maximum run time. A 5 V or 12 V part that a pin cannot drive stops with the reason; no transistor, level shifter or driver part is ever chosen for you.
+- **Motor safety is always shown**: a GPIO only signals, never powers the actuator; inputs low at boot; interlock and run-time limit in the YAML; a power cut that does not depend on software; a software button is not an emergency stop. Saving needs two datasheet confirmations.
+- **LED resistor** is worked out from the forward voltage and current you type and rounded up to the next standard (E24) value.
+- **ESPHome YAML** is a snippet for the part (not a whole file). Keys used were checked against esphome.io: gpio binary sensor (`pin`, `mode`, `inverted`, `delayed_on`), gpio switch (`interlock`, `interlock_wait_time`), ultrasonic (`trigger_pin`, `echo_pin`, `update_interval`), I2C (`sda`, `scl`, `scan`, `id`) and ledc output. `restore_mode` values and the starter-file layout were not confirmed from the page text, so no starter file is generated. ESPHome does not run on Arduino Uno or Nano, so those boards get wiring only.
+- Sources per part are listed under the YAML. HC-SR04 numbers: classic 5 V supply, about 15 mA, 10 µs trigger, 5 V echo (Mischianti). The HC-SR04P is listed as 3–5.5 V; its echo level and current were not stated on the page I read, so the wizard says so.
+- Distances are shown in mm and in. ESPHome reports the ultrasonic sensor in metres, and the test steps say so.
+- Not part of the wizard: transistor, MOSFET, relay or level-shifter parts; position feedback for the actuator (type still undecided); analog sensors; stepper motors; SPI parts.
 
 ## 3D Designs tool (design phase D1)
 
@@ -154,7 +167,7 @@ Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `
 ## Database tests
 
 `supabase/tests/` runs the migrations against plain Postgres with a small Supabase stub (never apply the stub to a real project):
-`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql` and `06_gpio_manager.sql`.
+`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql` and `06_gpio_manager.sql`. Unit tests (`npm test`) cover the GPIO rules and the guided setup (`tests/unit/gpio.test.ts`, `tests/unit/guided.test.ts`).
 
 ## Deleting data
 

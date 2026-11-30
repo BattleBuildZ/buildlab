@@ -11,6 +11,7 @@ import { VACUUM_REQUIREMENTS } from "@/lib/gpio/vacuum";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, useRun } from "../project/ui";
 import AssignmentForm, { type Preset } from "./AssignmentForm";
+import GuidedSetup from "./GuidedSetup";
 import BoardSvg from "./BoardSvg";
 import { AddBoard, BoardSettings } from "./BoardForms";
 import TestForm from "./TestForm";
@@ -38,6 +39,7 @@ function Workspace({ projectId, boards, board, configName, rows, tests, componen
   const def = useMemo(() => resolveBoard(board.board_key, board.custom_definition), [board]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ row?: Row; preset?: Preset } | null>(null);
+  const [guide, setGuide] = useState<{ row?: Row } | null>(null);
   const [testing, setTesting] = useState<Row | null>(null);
   const [fStatus, setFStatus] = useState("");
   const [fComp, setFComp] = useState("");
@@ -126,7 +128,8 @@ function Workspace({ projectId, boards, board, configName, rows, tests, componen
           <h2 id="gp-table-h" style={{ margin: 0, fontSize: 20 }}>Connections</h2>
           <div className="row">
             {missingVacuum ? <button type="button" className="btn btn-sm" disabled={seed.pending} onClick={() => seed.run(() => addVacuumRequirements(projectId, board.id))}>Add the ELEC-001 connection list</button> : null}
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setEdit({})}>Add a connection</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setGuide({})}>Guided setup</button>
+            <button type="button" className="btn btn-sm" onClick={() => setEdit({})}>Add a connection</button>
           </div>
         </div>
         <ErrorLine error={seed.error} />
@@ -136,7 +139,7 @@ function Workspace({ projectId, boards, board, configName, rows, tests, componen
           <select className="select" aria-label="Filter by component" value={fComp} onChange={(e) => setFComp(e.target.value)}><option value="">All components</option>{components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <select className="select" aria-label="Filter by experiment" value={fExp} onChange={(e) => setFExp(e.target.value)}><option value="">All experiments</option>{experiments.map((x) => <option key={x.id} value={x.id}>Experiment {String(x.number).padStart(3, "0")}</option>)}</select>
         </div>
-        {mine.length === 0 ? <div className="empty"><h2>No connections yet</h2><p>Tap a pin on the board and press Assign, or use Add a connection.</p></div> : (
+        {mine.length === 0 ? <div className="empty"><h2>No connections yet</h2><p>New to this? Press Guided setup: choose the part and I will pick the pins, show the wiring, write the ESPHome config and explain how to test it. Or tap a pin on the board and press Assign.</p></div> : (
           <div className="table-wrap">
             <table className="table inv-table">
               <thead><tr><th>Pin</th><th>Connection</th><th>Component</th><th>Function</th><th>Direction</th><th>Voltage</th><th>Wire</th><th>Status</th><th>Actions</th></tr></thead>
@@ -158,7 +161,8 @@ function Workspace({ projectId, boards, board, configName, rows, tests, componen
                       <td data-label="Status"><span className={`badge ${STATUS_BADGE[r.status]}`}>{STATUS_LABEL[r.status]}</span></td>
                       <td data-label="Actions">
                         <div className="row">
-                          <button type="button" className="btn btn-sm" onClick={() => setEdit({ row: r })}>{r.gpio === null ? "Assign pin" : "Edit"}</button>
+                          {r.gpio === null ? <button type="button" className="btn btn-sm btn-primary" onClick={() => setGuide({ row: r })}>Guide me</button> : null}
+                          <button type="button" className="btn btn-sm" onClick={() => setEdit({ row: r })}>{r.gpio === null ? "Assign pin by hand" : "Edit"}</button>
                           {r.gpio !== null && r.status === "assigned" ? <button type="button" className="btn btn-sm" disabled={act.pending} onClick={() => act.run(() => setAssignmentStatus(projectId, r.id, "wired"))}>Mark wired</button> : null}
                           {r.gpio !== null && r.status === "wired" ? <button type="button" className="btn btn-sm" disabled={act.pending} onClick={() => act.run(() => setAssignmentStatus(projectId, r.id, "ready_for_testing"))}>Ready to test</button> : null}
                           {r.gpio !== null && ["ready_for_testing", "retest_required", "passed", "failed"].includes(r.status) ? <button type="button" className="btn btn-sm" onClick={() => setTesting(r)}>Record test</button> : null}
@@ -184,6 +188,9 @@ function Workspace({ projectId, boards, board, configName, rows, tests, componen
 
       <Modal open={edit !== null} onClose={() => setEdit(null)} title={edit?.row ? "Edit connection" : "Add a connection"} wide>
         {edit ? <AssignmentForm key={edit.row?.id ?? "new"} projectId={projectId} board={def} boardId={board.id} row={edit.row} preset={edit.preset} rows={rows} components={components} experiments={experiments} onDone={() => setEdit(null)} /> : null}
+      </Modal>
+      <Modal open={guide !== null} onClose={() => setGuide(null)} title="Guided setup" wide>
+        {guide ? <GuidedSetup key={guide.row?.id ?? "new"} projectId={projectId} def={def} board={board} rows={rows} components={components} row={guide.row} onDone={() => setGuide(null)} /> : null}
       </Modal>
       <Modal open={testing !== null} onClose={() => setTesting(null)} title={testing ? `Record a test: ${testing.signal_name}` : "Record a test"} wide>
         {testing ? <TestForm projectId={projectId} assignmentId={testing.id} history={tests.filter((t) => t.assignment_id === testing.id)} onDone={() => setTesting(null)} /> : null}
