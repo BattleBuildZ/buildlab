@@ -180,9 +180,16 @@ export async function setProjectComponent(projectId: string, componentId: string
   refresh(projectId);
   return { ok: true };
 }
-export async function removeProjectComponent(projectId: string, rowId: string): Promise<ActionResult> {
+export async function removeProjectComponent(projectId: string, rowId: string, alsoRemoveConnections = false): Promise<ActionResult> {
   if (!id.safeParse(projectId).success || !id.safeParse(rowId).success) return fail("Unknown item.");
   const supabase = await createClient();
+  // Pin connections that use this component are removed with it, but only after the person confirmed. Before migration 0008 there are none.
+  const uses = await supabase.from("gpio_assignments").select("id").eq("project_component_id", rowId);
+  if (!uses.error && (uses.data ?? []).length > 0) {
+    if (!alsoRemoveConnections) return fail(`This component has ${uses.data!.length} pin connection${uses.data!.length === 1 ? "" : "s"} on the GPIO tab. Confirm to remove ${uses.data!.length === 1 ? "it" : "them"} too.`);
+    const del = await supabase.from("gpio_assignments").delete().eq("project_component_id", rowId).select("id");
+    if (del.error || (del.data ?? []).length !== uses.data!.length) return fail(del.error?.message ?? "The pin connections were not removed, so the component was kept.");
+  }
   const { data, error } = await supabase.from("project_components").delete().eq("id", rowId).eq("project_id", projectId).select("id");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1) return fail("That row no longer exists.");

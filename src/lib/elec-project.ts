@@ -22,9 +22,9 @@ export const EXPERIMENT_STATUS_LABEL: Record<ExperimentStatus, string> = { not_s
 export const EXPERIMENT_STATUS_BADGE: Record<ExperimentStatus, string> = { not_started: "badge-type", ready: "badge-type", in_progress: "badge-warn", passed: "badge-ok", failed: "badge-bad", needs_adjustment: "badge-warn", retest_required: "badge-warn" };
 
 // The tabs that exist so far. More are added as they are built; a project can switch these on or off.
-export const TABS = ["components", "experiments", "criteria"] as const;
+export const TABS = ["components", "experiments", "gpio", "criteria"] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_LABEL: Record<Tab, string> = { components: "Components", experiments: "Experiments", criteria: "Completion criteria" };
+export const TAB_LABEL: Record<Tab, string> = { components: "Components", experiments: "Experiments", gpio: "GPIO", criteria: "Completion criteria" };
 
 export type Step = { text: string; done: boolean };
 export type ExperimentSeed = { number: number; name: string; objective: string; steps: string[] };

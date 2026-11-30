@@ -6,6 +6,8 @@ import CriteriaList, { type Criterion } from "@/components/elec/CriteriaList";
 import DetailsForm from "@/components/elec/DetailsForm";
 import ExperimentCard, { type Experiment } from "@/components/elec/ExperimentCard";
 import NewExperiment from "@/components/elec/NewExperiment";
+import GpioTab from "@/components/gpio/GpioTab";
+import type { BoardRow, Row as GpioRow, TestRow } from "@/lib/gpio/rows";
 import { DEV_STATUS_LABEL, DIFFICULTY_LABEL, FIRMWARE_LABEL, PLATFORM_LABEL, progress, TABS, TAB_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform, type Step, type Tab } from "@/lib/elec-project";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +28,7 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
   const supabase = await createClient();
   const [proj, ep] = await Promise.all([
     supabase.from("projects").select("id,name,description").eq("id", id).is("deleted_at", null).maybeSingle(),
-    supabase.from("electronics_projects").select("code,platform,firmware,difficulty,category,dev_status,microcontroller,power_requirements,objective,enabled_tabs").eq("project_id", id).maybeSingle(),
+    supabase.from("electronics_projects").select("code,platform,firmware,difficulty,category,dev_status,microcontroller,power_requirements,objective,enabled_tabs,template").eq("project_id", id).maybeSingle(),
   ]);
   if (ep.error) return <div className="error" role="alert">Could not load this electronics project: {ep.error.message}</div>;
   if (!proj.data || !ep.data) notFound();
@@ -48,11 +50,27 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
     .sort((a, b) => a.name.localeCompare(b.name));
   const options: Option[] = (inv.data ?? []).map((c) => ({ id: c.id as string, name: c.name as string, partNumber: (c.part_number as string | null) ?? null }));
 
-  const enabled = (d.enabled_tabs as Tab[]).filter((t) => TABS.includes(t));
+  const enabled = TABS.filter((t) => (d.enabled_tabs as Tab[]).includes(t));
   const shown = enabled.length ? enabled : [...TABS];
   const asked = typeof sp.tab === "string" ? sp.tab : "";
   const tab: Tab | "details" = asked === "details" ? "details" : (shown as string[]).includes(asked) ? (asked as Tab) : shown[0];
   const p = progress(experiments, criteria);
+
+  // GPIO data. Read tolerantly: before migration 0008 the tables do not exist and the rest of the page keeps working.
+  const GPIO_COLS = "id,board_id,gpio,header_pin,project_component_id,terminal,signal_name,function,direction,signal_type,logic_voltage,pull,inverted,active_low,boot_state,wire_color,bus,pwm_hz,adc_atten,experiment_id,is_draft,acknowledged,status,notes";
+  const needGpio = tab === "gpio" || tab === "components";
+  const [gb, gc, ga, gt] = needGpio
+    ? await Promise.all([
+        supabase.from("electronics_project_boards").select("id,name,board_key,custom_definition,esphome_board,reference_url,inventory_component_id").eq("project_id", id).order("sort_order").order("created_at"),
+        supabase.from("gpio_configurations").select("id,name").eq("project_id", id).order("created_at").limit(1),
+        supabase.from("gpio_assignments").select(GPIO_COLS).eq("project_id", id).order("created_at"),
+        tab === "gpio" ? supabase.from("gpio_test_results").select("id,assignment_id,outcome,tested_at,firmware_version,expected_result,actual_result,measured_voltage,measured_state,notes").eq("project_id", id).order("tested_at", { ascending: false }).limit(500) : Promise.resolve({ data: [], error: null }),
+      ])
+    : [null, null, null, null];
+  const gpioMissing = Boolean(gb?.error);
+  const gpioRows = (ga?.data ?? []) as unknown as GpioRow[];
+  const connectionsBy = new Map<string, number>();
+  for (const r of gpioRows) if (r.project_component_id) connectionsBy.set(r.project_component_id, (connectionsBy.get(r.project_component_id) ?? 0) + 1);
   const link = (t: string) => `/electronics/projects/${id}?tab=${t}`;
 
   return (
@@ -77,12 +95,29 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
         <Link href={link("details")} aria-current={tab === "details" ? "page" : undefined}>Details</Link>
       </nav>
 
-      {tab === "components" ? <ComponentsTab projectId={id} rows={need} options={options} /> : null}
+      {tab === "components" ? <ComponentsTab projectId={id} rows={need.map((n) => ({ ...n, connections: connectionsBy.get(n.id) ?? 0 }))} options={options} /> : null}
       {tab === "experiments" ? (
         <div className="stack">
           {experiments.length === 0 ? <div className="empty"><h2>No experiments yet</h2><p>Add the first one below.</p></div> : experiments.map((e) => <ExperimentCard key={e.id} projectId={id} exp={e} />)}
           <NewExperiment projectId={id} />
         </div>
+      ) : null}
+      {tab === "gpio" ? (
+        gpioMissing ? (
+          <div className="notice" role="status">The GPIO Manager is not set up yet. Run migration 0008 in the Supabase SQL editor, then reload this page.</div>
+        ) : (
+          <GpioTab
+            projectId={id}
+            boards={(gb?.data ?? []) as unknown as BoardRow[]}
+            configName={(gc?.data?.[0]?.name as string | undefined) ?? null}
+            rows={gpioRows}
+            tests={(gt?.data ?? []) as unknown as TestRow[]}
+            components={need.map((n) => ({ id: n.id, name: n.name }))}
+            experiments={experiments.map((e) => ({ id: e.id, number: e.number, name: e.name }))}
+            inventory={options.map((o) => ({ id: o.id, name: o.name }))}
+            isVacuum={d.template === "vacuum-center"}
+          />
+        )
       ) : null}
       {tab === "criteria" ? <CriteriaList projectId={id} items={criteria} /> : null}
       {tab === "details" ? (

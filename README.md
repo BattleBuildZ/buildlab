@@ -17,7 +17,8 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | D1 | **3D Designs** tool (Tools sidebar): separate from projects. 2D vector sketch (lines, arcs, rectangle, circle, polygon, exact mm values) then extrude; box / cylinder / cone / sphere; move, rotate, scale; union, subtract, intersect; attach to a project and send printed parts to its Print Checklist; export STL, 3MF, OBJ, SVG, DXF | built and tested locally; **needs migration 0005** |
 | D2 | **3D editor redesign**: canvas-first layout (rail: Sketch / Add Part / Items; Items and Properties drawers; mm/in and snap bar), typed size labels on the part, resize handles, move and turn gizmos (one undo per drag), Board-first Add Part, sketch planes (Top / Front / Right), KEEP / CUT combine with failed-combine protection, Wood / 3D print / Reference per body, a Make dialog (STL, cut list CSV, project cut list, Print Checklist) | built and tested locally; **needs migration 0006** for "Update the project cut list" |
 | E1 | **Electronics Projects** (Electronics sidebar): project code (ELEC-001…), platform, firmware, difficulty, status; the ESPHome Vacuum Center template with its 8 experiments and 10 completion criteria as check-off lists; components needed from inventory with owned vs to-buy; tabs you can switch on or off; linked from the normal project page for build steps, files and the cut list | built and tested locally; **needs migration 0007** |
-| 6 | Project / electronics integration | partly built (E1) |
+| E2 | **GPIO Manager, phase 1** (GPIO tab in each electronics project): pick the board, interactive pin diagram, what each pin can do and its restrictions, connections table, assign / draft / acknowledge warnings, validation, wired / ready / passed / failed / retest status, pin test results, ELEC-001 connection list | built and tested locally; **needs migration 0008** |
+| 6 | Project / electronics integration | partly built (E1, E2) |
 | 7 | Automated test bench | later |
 
 Plan-PDF extraction for **Sourced** projects is not implemented. Sourced projects are created empty.
@@ -118,6 +119,16 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
 - Experiments are stored per project (`project_experiments`), not as Test Bench runs, because Test Bench runs belong to one inventory component.
 - Stock is not reserved or deducted yet. Needs migration 0007; before it runs the page says so.
 
+## GPIO Manager, phase 1 (electronics phase E2)
+
+- GPIO tab in each electronics project (between Experiments and Completion criteria). Pick a board first, then tap pins on the diagram to see what each can do.
+- **Board library** is in code (`src/lib/gpio/`): each board lists its sources and check date. Boards whose pin tables were read from the manufacturer's document are marked verified (ESP32-DevKitC V4, ESP32-S3-DevKitC-1, ESP32-C3-DevKitM-1, ESP32-C6-DevKitC-1). Generic 30/38-pin ESP32, NodeMCU, Uno, Nano, Pico and custom boards are shown as unverified, with what is and is not confirmed.
+- **Checks** (advice only): blocked = missing pin, flash pins, output on an input-only pin, unsupported function, shared pin (except one I2C bus), 5 V signal on a 3.3 V board, motor signal with no boot state. Warnings = strapping, USB, PSRAM, ADC2 with Wi-Fi, onboard parts, no internal pull, motor driver reminders. A warning can be accepted with a written reason.
+- Status per connection: not assigned, assigned, wired, ready for testing, passed, failed, retest required. Changing a pin after a test sets Retest required, keeps the old result, and flags a linked passed experiment for retest. Test results are append-only.
+- ELEC-001: "Add the ELEC-001 connection list" adds the specification's connections without pins. Final pins stay pending until the board, actuator and driver are chosen.
+- Not built yet (later phases): guided connection wizard and pin recommendations, wiring diagrams, power rails, configuration versions, ESPHome YAML, exports, pin test photos.
+- Needs migration 0008.
+
 ## 3D Designs tool (design phase D1)
 
 - Sidebar: Tools, 3D Designs (`/tools/designs`). Designs are saved per account, not tied to a project, and open on any device. A design can be attached to one project.
@@ -143,7 +154,7 @@ Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `
 ## Database tests
 
 `supabase/tests/` runs the migrations against plain Postgres with a small Supabase stub (never apply the stub to a real project):
-`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql` and `05_electronics_projects.sql`.
+`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql` and `06_gpio_manager.sql`.
 
 ## Deleting data
 

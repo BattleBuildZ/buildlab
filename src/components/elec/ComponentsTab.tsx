@@ -5,7 +5,7 @@ import { removeProjectComponent, setProjectComponent } from "@/app/(app)/electro
 import { toBuy } from "@/lib/elec-project";
 import { ErrorLine, useRun } from "../project/ui";
 
-export type NeedRow = { id: string; componentId: string; name: string; partNumber: string | null; required: number; onHand: number };
+export type NeedRow = { id: string; componentId: string; name: string; partNumber: string | null; required: number; onHand: number; connections?: number };
 export type Option = { id: string; name: string; partNumber: string | null };
 
 export default function ComponentsTab({ projectId, rows, options }: { projectId: string; rows: NeedRow[]; options: Option[] }) {
@@ -32,7 +32,7 @@ export default function ComponentsTab({ projectId, rows, options }: { projectId:
                     </td>
                     <td data-label="On hand">{r.onHand}</td>
                     <td data-label="To buy">{need > 0 ? <span className="badge badge-warn">Buy {need}</span> : <span className="badge badge-ok">Have enough</span>}</td>
-                    <td><button type="button" className="btn btn-sm btn-ghost" disabled={pending} aria-label={`Remove ${r.name}`} onClick={() => run(() => removeProjectComponent(projectId, r.id))}>Remove</button></td>
+                    <td><button type="button" className="btn btn-sm btn-ghost" disabled={pending} aria-label={`Remove ${r.name}`} onClick={() => { const n = r.connections ?? 0; if (n > 0 && !window.confirm(`${r.name} has ${n} pin connection${n === 1 ? "" : "s"} on the GPIO tab. Removing it also removes ${n === 1 ? "that connection" : "those connections"}. Continue?`)) return; run(() => removeProjectComponent(projectId, r.id, n > 0)); }}>Remove</button></td>
                   </tr>
                 );
               })}
