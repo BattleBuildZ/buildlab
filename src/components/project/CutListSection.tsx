@@ -327,6 +327,7 @@ export default function CutListSection({ projectId, assemblies, items, modelItem
           <p className="hint">Workbench cut list: tap a tile when that piece is cut. Every size is typed in mm and in separately.</p>
         </div>
         <div className="row no-print">
+          {items.length > 0 && <a className="btn" href={`/projects/${projectId}/optimizer`}>Optimize cuts</a>}
           {assemblies.length > 0 && <button type="button" className="btn" onClick={() => setAddingAsm(true)}>Add assembly</button>}
           <button type="button" className="btn btn-primary" onClick={() => setAddingPiece(true)}>{assemblies.length === 0 ? "Add cut list" : "Add piece"}</button>
         </div>

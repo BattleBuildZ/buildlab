@@ -26,6 +26,7 @@ export type Hardware = {
   product_url: string | null;
   is_ready: boolean;
   sort_order: number;
+  unit_price?: number | string | null;
 };
 export type Phase = { id: string; name: string; sort_order: number };
 export type Step = {

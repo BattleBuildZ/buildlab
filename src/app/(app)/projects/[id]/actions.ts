@@ -32,6 +32,22 @@ const optQty = (label: string) =>
       return Math.round(n * 1000) / 1000;
     });
 
+// A price: blank means not entered. Never guessed.
+const optPrice = (label: string) =>
+  z
+    .union([z.string(), z.number()])
+    .optional()
+    .transform((v, ctx) => {
+      const s = String(v ?? "").trim().replace(/^\$/, "").replace(/,/g, "");
+      if (s === "") return null;
+      const n = Number(s);
+      if (!Number.isFinite(n) || n < 0 || n > 10_000_000) {
+        ctx.addIssue({ code: "custom", message: `${label} must be a number from 0 up.` });
+        return z.NEVER;
+      }
+      return Math.round(n * 10000) / 10000;
+    });
+
 type Supa = Awaited<ReturnType<typeof createClient>>;
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const first = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again.";
@@ -136,7 +152,13 @@ const hardwareInput = z
     quantity_acquired: optQty("Quantity on hand"),
     notes: optText(1000),
     product_url: optUrl,
+    unit_price: optPrice("Price each"),
   });
+
+// Before migration 0009 the unit_price column does not exist. A blank price then simply is not written; a real price is
+// refused with a message that says what to run, never silently dropped.
+const noPriceColumn = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === "42703" || e.code === "PGRST204" || /unit_price/i.test(e.message ?? "")));
+const PRICE_SETUP = "Prices need migration 0009. Run it in the Supabase SQL editor, then reload.";
 
 export async function addHardware(projectId: string, input: unknown): Promise<ActionResult> {
   const h = hardwareInput.safeParse(input);
@@ -145,10 +167,14 @@ export async function addHardware(projectId: string, input: unknown): Promise<Ac
   const supabase = await createClient();
   if (!(await ownsProject(supabase, projectId))) return fail("That project no longer exists.");
   const { count } = await supabase.from("hardware_items").select("id", { count: "exact", head: true }).eq("project_id", projectId);
-  const { data, error } = await supabase
-    .from("hardware_items")
-    .insert({ project_id: projectId, sort_order: count ?? 0, ...h.data })
-    .select("id");
+  const base = { project_id: projectId, sort_order: count ?? 0, ...h.data };
+  let { data, error } = await supabase.from("hardware_items").insert(base).select("id");
+  if (noPriceColumn(error)) {
+    if (h.data.unit_price !== null) return fail(PRICE_SETUP);
+    const { unit_price: _drop, ...rest } = base;
+    void _drop;
+    ({ data, error } = await supabase.from("hardware_items").insert(rest).select("id"));
+  }
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1) return fail("The hardware was not saved.");
   await touch(supabase, projectId);
@@ -160,7 +186,13 @@ export async function updateHardware(projectId: string, itemId: string, input: u
   if (!id.safeParse(projectId).success || !id.safeParse(itemId).success) return fail("Unknown item.");
   if (!h.success) return fail(first(h.error));
   const supabase = await createClient();
-  const { data, error } = await supabase.from("hardware_items").update(h.data).eq("id", itemId).eq("project_id", projectId).select("id");
+  let { data, error } = await supabase.from("hardware_items").update(h.data).eq("id", itemId).eq("project_id", projectId).select("id");
+  if (noPriceColumn(error)) {
+    if (h.data.unit_price !== null) return fail(PRICE_SETUP);
+    const { unit_price: _drop, ...rest } = h.data;
+    void _drop;
+    ({ data, error } = await supabase.from("hardware_items").update(rest).eq("id", itemId).eq("project_id", projectId).select("id"));
+  }
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1) return fail("That item no longer exists.");
   await touch(supabase, projectId);

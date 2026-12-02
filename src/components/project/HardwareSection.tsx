@@ -7,6 +7,7 @@ import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, Meter, useRun } from "./ui";
 
 const q = (v: number | string | null) => (v === null ? "" : String(parseFloat(String(v))));
+const money = (v: number | string) => `$${Number(v).toFixed(2)}`;
 
 function HardwareForm({ projectId, item, onDone }: { projectId: string; item?: Hardware; onDone: () => void }) {
   const { pending, error, run } = useRun();
@@ -19,6 +20,7 @@ function HardwareForm({ projectId, item, onDone }: { projectId: string; item?: H
       quantity_acquired: f.get("have"),
       notes: f.get("notes") ?? "",
       product_url: f.get("url") ?? "",
+      unit_price: f.get("price") ?? "",
     };
     run(() => (item ? updateHardware(projectId, item.id, input) : addHardware(projectId, input)), onDone);
   }
@@ -39,6 +41,11 @@ function HardwareForm({ projectId, item, onDone }: { projectId: string; item?: H
           <label htmlFor="hw-have">Quantity on hand</label>
           <input id="hw-have" name="have" className="input" inputMode="decimal" defaultValue={q(item?.quantity_acquired ?? null)} />
         </div>
+      </div>
+      <div className="field">
+        <label htmlFor="hw-price">Price each (optional)</label>
+        <input id="hw-price" name="price" className="input" inputMode="decimal" defaultValue={q(item?.unit_price ?? null)} placeholder="e.g. 0.45" />
+        <span className="hint">Used for the project cost summary. Leave blank if you don&apos;t know it yet.</span>
       </div>
       <div className="field">
         <label htmlFor="hw-url">Link (optional)</label>
@@ -79,6 +86,7 @@ function Row({ projectId, item }: { projectId: string; item: Hardware }) {
             {need !== null && have !== null && " · "}
             {have !== null && <>Have {q(have)}</>}
             {short && <> · <span className="warn-text">short by {parseFloat((Number(need) - Number(have)).toFixed(3))}</span></>}
+            {item.unit_price !== null && item.unit_price !== undefined && <> · {money(item.unit_price)} each</>}
             {item.notes && <> · {item.notes}</>}
           </span>
         </span>

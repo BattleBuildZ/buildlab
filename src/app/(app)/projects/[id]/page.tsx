@@ -35,7 +35,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     .maybeSingle();
   if (!project) notFound();
 
-  const [asm, cut, hw, ph, st, pp, as] = await Promise.all([
+  const [asm, cut, hw0, ph, st, pp, as] = await Promise.all([
     supabase.from("assemblies").select("id,name,fabrication_type,sort_order").eq("project_id", id).order("sort_order"),
     supabase
       .from("cut_list_items")
@@ -43,7 +43,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       .eq("project_id", id)
       .order("sort_order")
       .order("created_at"),
-    supabase.from("hardware_items").select("id,name,quantity_required,quantity_acquired,notes,product_url,is_ready,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
+    supabase.from("hardware_items").select("id,name,quantity_required,quantity_acquired,notes,product_url,is_ready,sort_order,unit_price").eq("project_id", id).order("sort_order").order("created_at"),
     supabase.from("build_phases").select("id,name,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
     supabase.from("build_steps").select("id,phase_id,title,instructions,completed_at,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
     supabase
@@ -59,6 +59,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       .neq("kind", "print_file")
       .order("created_at", { ascending: false }),
   ]);
+  // Before migration 0009 there is no unit_price column: read the hardware without it rather than breaking the page.
+  const hw = hw0.error && (hw0.error.code === "42703" || /unit_price/i.test(hw0.error.message))
+    ? await supabase.from("hardware_items").select("id,name,quantity_required,quantity_acquired,notes,product_url,is_ready,sort_order").eq("project_id", id).order("sort_order").order("created_at")
+    : hw0;
   const failed = [asm, cut, hw, ph, st, pp, as].find((r) => r.error);
   if (failed?.error) return <div className="error" role="alert">Could not load this project: {failed.error.message}</div>;
 

@@ -1,0 +1,48 @@
+/* Cut list optimizer. BuildLab tokens only; kind is shown by label and pattern as well as colour. */
+.ob-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+.ob-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 14px; min-height: 40px; font: inherit; font-weight: 650; color: var(--ink-soft); cursor: pointer; }
+.ob-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.ob-tabs button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.ob-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ob-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.ob-tile b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.ob-tile span { font-size: 12px; color: var(--ink-soft); }
+.ob-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.ob-opt { text-align: left; background: var(--surface); border: 2px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.ob-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
+.ob-opt:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.ob-opt small { color: var(--ink-soft); font-size: 12px; }
+.ob-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.ob-bar { display: flex; height: 34px; border: 1px solid var(--ink-faint); border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.ob-seg { display: flex; align-items: center; justify-content: center; min-width: 1px; overflow: hidden; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ob-part { background: hsl(var(--h, 210) 38% 62%); color: #111; border-right: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ob-part { background: hsl(var(--h, 210) 30% 42%); color: #f4f1e8; } }
+:root[data-theme="dark"] .ob-part { background: hsl(var(--h, 210) 30% 42%); color: #f4f1e8; }
+.ob-kerf { background: var(--ink); min-width: 2px; }
+.ob-trim { background: repeating-linear-gradient(45deg, var(--ink-faint) 0 3px, transparent 3px 6px); }
+.ob-offcut { background: var(--done-tint); color: var(--done); }
+.ob-waste { background: var(--warn-tint); color: var(--warn); background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--warn) 4px 5px); }
+.ob-leftover { background: var(--surface); color: var(--ink-soft); }
+.ob-board { border-top: 1px solid var(--border-soft); padding: 12px 0; display: flex; flex-direction: column; gap: 6px; }
+.ob-board:first-child { border-top: 0; }
+.ob-cuts { margin: 0; padding-left: 20px; font-size: 14px; }
+.ob-chip { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.ob-chip[data-tone="ok"] { color: var(--done); } .ob-chip[data-tone="warn"] { color: var(--warn); } .ob-chip[data-tone="bad"] { color: var(--danger); } .ob-chip[data-tone="info"] { color: var(--accent); }
+.ob-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ob-card[data-off="true"] { opacity: .65; }
+.ob-list { display: flex; flex-direction: column; gap: 10px; }
+.ob-steps { list-style: none; margin: 0; padding: 0; }
+.ob-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.ob-steps li:first-child { border-top: 0; }
+.ob-steps label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; min-height: 32px; }
+.ob-steps li[data-done="true"] span.t { text-decoration: line-through; color: var(--ink-soft); }
+.ob-steps input[type="checkbox"], .ob-pick input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+@media (max-width: 520px) { .ob-pair { grid-template-columns: minmax(0, 1fr); } .ob-seg { font-size: 10px; } }
+@media print {
+  .ob-tabs, .no-print { display: none !important; }
+  .ob-board { break-inside: avoid; }
+  .ob-bar { border-color: #000; }
+  .ob-part { background: #ddd !important; color: #000 !important; }
+}
+/* a checkbox row inside a column must not stretch to fill the column */
+.ob-card .check-main, .stack > .check-main { flex: none; }

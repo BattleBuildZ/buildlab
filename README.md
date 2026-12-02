@@ -19,6 +19,7 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | E1 | **Electronics Projects** (Electronics sidebar): project code (ELEC-001…), platform, firmware, difficulty, status; the ESPHome Vacuum Center template with its 8 experiments and 10 completion criteria as check-off lists; components needed from inventory with owned vs to-buy; tabs you can switch on or off; linked from the normal project page for build steps, files and the cut list | built and tested locally; **needs migration 0007** |
 | E2 | **GPIO Manager, phase 1** (GPIO tab in each electronics project): pick the board, interactive pin diagram, what each pin can do and its restrictions, connections table, assign / draft / acknowledge warnings, validation, wired / ready / passed / failed / retest status, pin test results, ELEC-001 connection list | built and tested locally; **needs migration 0008** |
 | E3 | **Guided setup** in the GPIO tab: pick a part (push button, limit switch, LED, illuminated button, HC-SR04, I2C device, motor driver) and get recommended pins with reasons, a wiring diagram, numbered wiring steps, ESPHome YAML and test steps; asks instead of guessing when a fact is missing | built and tested locally; no new SQL (uses migration 0008) |
+| C1 | **Cut list optimizer, linear lumber** (Optimize cuts link on the project's Cut List): your stock library, saw kerf and end trim, board layouts drawn to scale, pricing (piece, board foot, linear foot, linear inch, square foot, package), owned stock counted as value not cash, saved plans, approval, purchasing list with actual costs and CSV, cutting checklist, hardware prices | built and tested locally; **needs migration 0009** |
 | 6 | Project / electronics integration | partly built (E1, E2, E3) |
 | 7 | Automated test bench | later |
 
@@ -142,6 +143,19 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
 - Distances are shown in mm and in. ESPHome reports the ultrasonic sensor in metres, and the test steps say so.
 - Not part of the wizard: transistor, MOSFET, relay or level-shifter parts; position feedback for the actuator (type still undecided); analog sensors; stepper motors; SPI parts.
 
+## Cut list optimizer, linear lumber (phase C1)
+
+- Open **Optimize cuts** in a project's Cut List (`/projects/<id>/optimizer`). Tabs: Plan, Stock, Saved plans, Purchasing, Cutting. Needs migration 0009 (it also adds an optional `unit_price` to hardware items; until it is run, hardware works as before and a price is refused with a message that says what to run).
+- **Units.** The cut list keeps mm and in as two separate typed values. The optimizer reads the mm value, or the inch value converted with exactly 25.4 when only inches were typed, and does that inside its own calculation only. It never writes back into the cut list. If both are typed and disagree by more than 0.5 mm it says so and uses mm. Everything it shows is in mm and in. Saw kerf, end trim and the smallest offcut have linked mm and in boxes.
+- **Stock** is your own library (shared by all your projects): material (must match the cut list's Material text, ignoring case and spacing), thickness, width and length as typed, owned or to buy, quantity (blank = as many as you can buy), how it is priced, price (blank = not known), package size, minimum purchase, shipping, tax %, discount %, optional billing thickness for board feet.
+- **Matching.** A part uses stock whose material text matches and whose width and thickness are within 0.3 mm (blank on either side counts as a match). A part with no length is listed as "needs a size"; no material or no matching stock is listed with the reason. Nothing is guessed.
+- **Cutting.** Each saw cut takes the kerf; each end loses the end trim. Several packing strategies are tried (best fit, first fit, cost-aware, longest-first, owned-first, plus 36 seeded reshuffles under 800 pieces), the least-full board is emptied into the others where possible, and each board is moved to cheaper stock when it still fits. The best plan for each goal (cost, waste, fewest boards, use inventory) is shown. This is a heuristic. Only one label is a proof: "fewest boards possible" appears when the board count equals the length lower bound for a single material group. It says nothing about cost. Limit 5,000 pieces per run.
+- **Pricing.** Equivalent prices are shown only when the sizes needed are known. Packages round up to whole packages and honour the minimum purchase; tax applies to material after discount (not shipping); shipping is added once per stock line. Owned stock costs no cash and is shown as value. Hardware cash is (needed − on hand) × price each. A missing price or size makes a plan "partial" and shows a + rather than a guess. Prices use a $ sign; one currency, no conversion.
+- **Checks.** Every plan is checked before it is shown and again on the server before it is saved: every piece placed exactly once, no overlap, kerf and trim included, stock quantity, material and size match, and the cost adds up. A saved plan stores the inputs it was made from; if the cut list, stock, prices or settings change it is marked **Outdated** and cannot be approved. Only one plan is approved per project; approving another replaces it (the old one is kept as Replaced).
+- **Purchasing** is created on approval. The estimate is kept as planned; only status and actual cost change. Download as CSV. **Cutting** is a checklist per board, saved on the plan.
+- Code: `src/lib/optimizer/` (pure; tested by `tests/unit/optimizer.test.ts`), `src/lib/server/optimizer-data.ts`, `src/app/(app)/projects/[id]/optimizer/`, `src/components/optimizer/`. SQL test: `supabase/tests/07_cut_optimizer.sql`.
+- Not built yet: sheet goods, hardwood and glue-ups, offcut inventory, scenarios, a standalone Tools entry, 3D-model sizing, PDF/SVG exports and labels. Plans run in the browser (no Web Worker), and there is no existing project cost calculator, so the cost summary is minimal: material, hardware, owned value.
+
 ## 3D Designs tool (design phase D1)
 
 - Sidebar: Tools, 3D Designs (`/tools/designs`). Designs are saved per account, not tied to a project, and open on any device. A design can be attached to one project.
@@ -167,7 +181,7 @@ Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `
 ## Database tests
 
 `supabase/tests/` runs the migrations against plain Postgres with a small Supabase stub (never apply the stub to a real project):
-`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql` and `06_gpio_manager.sql`. Unit tests (`npm test`) cover the GPIO rules and the guided setup (`tests/unit/gpio.test.ts`, `tests/unit/guided.test.ts`).
+`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql`, `06_gpio_manager.sql` and `07_cut_optimizer.sql`. Unit tests (`npm test`) cover the GPIO rules and the guided setup (`tests/unit/gpio.test.ts`, `tests/unit/guided.test.ts`) and the optimizer (`tests/unit/optimizer.test.ts`).
 
 ## Deleting data
 
