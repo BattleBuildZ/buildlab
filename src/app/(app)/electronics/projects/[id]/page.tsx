@@ -87,7 +87,7 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
           </div>
           <p className="hint" style={{ marginTop: 10 }}>{p.passed} of {p.experiments} experiments passed · {p.met} of {p.criteria} completion criteria met</p>
         </div>
-        <div className="row no-print"><Link className="btn" href={`/projects/${id}`}>Build steps, files and cut list</Link></div>
+        <div className="row no-print">{d.template === "smart-workbench" ? <Link className="btn btn-primary" href={`/projects/${id}/modules`}>Modules</Link> : null}<Link className="btn" href={`/projects/${id}`}>Build steps, files and cut list</Link></div>
       </div>
 
       <nav className="tabs" aria-label="Project sections">

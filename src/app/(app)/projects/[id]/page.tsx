@@ -96,6 +96,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   // Electronics project details, if this project has them. Tolerant like the reads above: before migration 0007 the table is absent.
   const el = await supabase.from("electronics_projects").select("code").eq("project_id", id).maybeSingle();
   const elecCode = el.error ? null : ((el.data?.code as string | undefined) ?? null);
+  // Modules (migration 0010). Tolerant: before it the table is missing and the page simply shows no module link.
+  const mcount = await supabase.from("project_modules").select("id", { count: "exact", head: true }).eq("project_id", id);
+  const moduleCount = mcount.error ? 0 : (mcount.count ?? 0);
   const designs: AttachedDesign[] | null = ds.error ? null : (ds.data ?? []).map((r) => ({ id: r.id as string, name: r.name as string, updated: r.updated_at as string }));
   const designParts = dp.error ? [] : (dp.data ?? []);
   const modelItemIds = mc.error ? [] : (mc.data ?? []).map((r) => r.id as string);
@@ -133,6 +136,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             {types.map((t) => (
               <span key={t} className={`badge ${FABRICATION_BADGE[t]}`}>{FABRICATION_LABEL[t]}</span>
             ))}
+            {moduleCount > 0 ? <Link className="badge badge-type" href={`/projects/${project.id}/modules`}>{moduleCount} modules · hardware, sequence, review</Link> : null}
             {elecCode ? <Link className="badge badge-type" href={`/electronics/projects/${project.id}`}>{elecCode} · Experiments and components</Link> : null}
           </div>
         </div>
@@ -150,6 +154,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         {hasPrinting && <a href="#print">Print Checklist</a>}
         <a href="#steps">Build Steps</a>
         {designs ? <a href="#designs">3D Designs</a> : null}
+        {moduleCount > 0 ? <Link href={`/projects/${project.id}/modules`}>Modules</Link> : null}
         <Link href={`/projects/${project.id}/workbench`}>Workbench</Link>
       </nav>
 

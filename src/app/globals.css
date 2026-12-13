@@ -308,6 +308,8 @@ dialog.dialog-wide { width: min(980px, 100%); }
   .inv-table td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-faint); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
   .table-wrap { overflow-x: visible; }
 }
+/* A wide plain .table that must scroll sideways on narrow screens (the card layout above is for .inv-table only). */
+@media (max-width: 760px) { .table-wrap.table-scroll { overflow-x: auto; } }
 .kv { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 .kv dt { color: var(--ink-soft); font-weight: 650; font-size: 14px; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
