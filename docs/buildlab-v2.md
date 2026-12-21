@@ -59,7 +59,7 @@ Tables (migrations 0001 to 0011): `projects`, `project_members` (unused), `proje
 
 ## 6. Status (updated as work proceeds)
 
-See section 7 for Milestone 1 and section 8 for Milestone 1.5.
+Milestone 1 (section 7) and Milestone 1.5, the AI Build Assistant (section 8), are built on branch `buildlab-2.0` and tested on a local database only. Nothing is deployed, pushed or applied to a shared database. Next: M2.
 
 ## 7. Milestone 1: what was built, tested and not done
 
@@ -79,3 +79,49 @@ See section 7 for Milestone 1 and section 8 for Milestone 1.5.
 
 **Known limitations:** after undoing an import, re-importing the same source keeps your reverted version rather than re-applying the incoming one. Everything was exercised only on a local database, never on the live Supabase project or on Vercel.
 
+
+## 8. Milestone 1.5: AI Build Assistant
+
+**What it is.** A collapsible panel on every 2.0 screen. It is tied to the project open on the page and, when a step is open, to that step. Conversations are saved per project and per step. It answers questions, writes proposals for you to review, and applies one only when you press Apply. It can be switched off at three levels (server, account, project), and every core feature works without it.
+
+**Permissions (set per conversation):**
+
+| Mode | What the assistant can do |
+|---|---|
+| Ask | Answer in words. It is told it cannot propose changes, and any proposal it still sends is discarded. |
+| Suggest | Write one proposal per answer. Nothing changes. |
+| Apply | You can apply a proposal, but only after previewing it and pressing Apply. The database refuses to mark a proposal applied unless the conversation is in Apply mode. |
+
+The assistant has no tools. It cannot turn on equipment, upload firmware, buy anything, tick checks, finish steps or mark a test as passed, and its proposals cannot carry any of those fields (the schema rejects unknown fields, resource and media blocks, readings and scripts).
+
+**Proposals (first implementation):**
+
+- *Change to the open step* (`step_content`): new blocks and checks for that step. Linked resource and media blocks and measured readings are kept in place. A check whose wording is unchanged keeps its id. Apply writes a new step revision through `v2_write_step` and is refused if the step moved on since the proposal was written ("out of date"). Undo restores the earlier revision as another new revision, and is refused if the step was edited after the apply (its history still has every version).
+- *New steps* (`new_steps`): added at the end through the existing import engine, recorded as an import with source `ai`. Undo is the import undo.
+
+**Setup (server environment, never in the browser or the database):**
+
+| Variable | Purpose |
+|---|---|
+| `BUILDLAB_AI=on` | Shows the assistant. Anything else hides it completely. |
+| `ANTHROPIC_API_KEY` | Key for Anthropic Claude. |
+| `OPENAI_API_KEY` | Key for OpenAI. |
+| `BUILDLAB_AI_MODEL_ANTHROPIC`, `BUILDLAB_AI_MODEL_OPENAI` | Optional default model names. A model typed in Settings wins. |
+| `BUILDLAB_AI_PRICES` | Optional JSON price override, for example `{"claude-sonnet":{"in":3,"out":15}}` in US dollars per million tokens. |
+| `BUILDLAB_AI_MOCK=on` | Local testing only. Adds a built-in test provider that never contacts anything, and only works against a local database. |
+
+Then run migration 0013 (after taking the backup in section 5), open Settings, turn the assistant on, choose a provider and set a monthly limit (default US$5.00).
+
+**What is sent to the provider.** When you ask a question, the assistant is sent: the project name and description, all step titles and progress, the open step in full, linked resource titles, the parts list, the cut list (with mm and in), GPIO assignments, the current text of up to four code files (long files are shortened), the names and stock counts of your electronics inventory, and the titles (not contents) of reference documents. Photos, file contents of reference documents and other projects are not sent. "What the assistant could see" in the panel lists exactly what was included for each answer and where something was shortened to fit.
+
+**Cost and limits.** Each call is checked before it is made against the monthly limit using a worst case, and recorded afterwards. Blocked and failed calls are logged. Costs are estimates from a price table in `src/lib/ai/providers.ts`, not your provider's bill. Unknown models are priced high on purpose. Usage rows survive deleting a project or conversation.
+
+**Data (migration 0013, additive):** `ai_settings`, `project_ai_settings`, `ai_conversations`, `ai_messages`, `ai_usage`, `ai_proposals`, the `ai` import source, and the functions `ai_check_refs`, `ai_proposal_guard`, `ai_proposal_mode_guard`, `ai_month_spend_micros`. All tables are owner-only. Messages and usage cannot be edited. Rollback: `supabase/rollbacks/0013_buildlab_ai_down.sql` (drops the AI tables; applied proposals stay in the build as ordinary revisions and steps; `ai` import rows are kept as `json`).
+
+**Tests actually run:** type check, lint, 274 unit tests in total (39 new for the assistant: provider adapters with a mocked `fetch`, price and limit logic, the context builder and its size budget, the system prompt, proposal parsing and rejection of forbidden fields, applying a step change while keeping resources, readings and ids, and the new-steps conversion), SQL tests 06 to 11 (11 covers second-account isolation, immutable usage and messages, the proposal and mode guards, the spend function and spend surviving a project delete; run twice), a production build, and browser runs on the local stack with the test provider: off by default, settings, Ask, Suggest (Apply stays disabled), preview, Apply, Undo, an out-of-date proposal, reject, new steps with undo, a $0.00 limit blocking a request, a provider with no key, the per-project switch, closing with the button and Escape, 375 px layout, and a second server with `BUILDLAB_AI` unset showing no trace of the assistant.
+
+**Not tested, honestly:** the real Anthropic and OpenAI services were never called (no keys here). The two adapters are covered only by unit tests against a mocked `fetch`, written from the providers' documented request and response shapes. The default model names (`claude-sonnet-4-5`, `gpt-4o`) and the default prices must be checked against the providers' current lists before you rely on them. Nothing ran against the live Supabase project or Vercel.
+
+**Not built in this first implementation:** analysing product links, screenshots or assembly photos; proposals that change code files, wiring or the parts list; streaming answers (the panel waits for the whole answer); hardware compatibility and cost-reduction beyond what the assistant can say in chat from the lists above; the panel in classic (V1) screens, which are deliberately untouched; token-level accuracy of the pre-call cost estimate; a conversation list screen outside the panel.
+
+**Known limitations:** the assistant's text is shown as plain text (no formatting). Context is rebuilt on every message, so a long conversation re-sends the project each time (history is limited to the last 12 messages). A step conversation keeps its step even if you open another step. Apply and the marking of the proposal are two writes: if the second fails the step has still changed and the message says so; the step's history can undo it.

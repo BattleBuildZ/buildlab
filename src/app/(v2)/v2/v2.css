@@ -64,3 +64,24 @@
 .ws-sync.bad { color: var(--danger); font-weight: 700; }
 .ws-ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface); font-size: 17px; }
 .v2-kbd { font-size: 12px; color: var(--ink-faint); }
+
+/* Build Assistant */
+.ai-fab { position: fixed; right: 14px; bottom: 14px; z-index: 70; min-height: 48px; padding: 10px 18px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 750; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.ai-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 65; background: var(--surface); border-left: 1px solid var(--border); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: -6px 0 24px rgba(0,0,0,.18); }
+.ai-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ai-row { display: flex; flex-direction: column; gap: 4px; }
+.ai-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ai-row:has(> button) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-msgs { display: flex; flex-direction: column; gap: 10px; }
+.ai-msg { border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); }
+.ai-msg.user { background: var(--accent-tint); }
+.ai-who { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); }
+.ai-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.ai-quick { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ai-problem { background: var(--warn-tint); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+.ai-prop { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.ai-prop-h { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ai-seen ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.linklike { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 600px) { .ai-panel { width: 100vw; border-left: 0; } }
+body:has(.ws) .ai-fab { bottom: 96px; }

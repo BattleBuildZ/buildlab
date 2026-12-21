@@ -218,3 +218,18 @@ See `docs/DELETION.md`.
 <!-- deploy check: 2026-10-18T02:29:40Z -->
 <!-- deploy check 2: 2026-10-18T02:34:23Z -->
 <!-- deploy check 2: 2026-10-18T02:53:21Z -->
+
+## BuildLab 2.0 (preview, branch `buildlab-2.0`)
+
+2.0 runs beside classic BuildLab in the same app, repository, database and Vercel project. It is off unless you turn it on. Full notes, the backup plan and the test list are in `docs/buildlab-v2.md`.
+
+| Variable | Effect |
+|---|---|
+| `BUILDLAB_V2=on` | Enables `/v2`. Off: every `/v2` address is a 404 and classic is unchanged. Needs migration 0012. |
+| `BUILDLAB_V2_WRITE_HOST=<host>` | By default 2.0 saves only to a local database. Set this to your Supabase host to let a preview save to it. |
+| `BUILDLAB_AI=on` | Shows the Build Assistant (Milestone 1.5). Needs migration 0013 and an API key below. |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Provider keys. Server only, never shown or stored in the database. |
+| `BUILDLAB_AI_MODEL_ANTHROPIC`, `BUILDLAB_AI_MODEL_OPENAI`, `BUILDLAB_AI_PRICES` | Optional model and price overrides. |
+| `BUILDLAB_AI_MOCK=on` | Local testing only: a built-in fake provider. |
+
+Run it locally: `BUILDLAB_V2=on npm run dev`, then open `/v2`. Migrations 0012 and 0013 are additive; roll back with `supabase/rollbacks/`.

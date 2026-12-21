@@ -1,4 +1,7 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import AssistantPanel from "@/components/v2/AssistantPanel";
+import { aiFlag } from "@/lib/ai/providers";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { requireV2 } from "@/lib/server/v2-data";
@@ -13,5 +16,6 @@ export default async function V2Layout({ children }: { children: React.ReactNode
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect("/login");
-  return <>{children}</>;
+  // The assistant is mounted once for every 2.0 screen, and only when the server switch is on. With it off nothing about it is rendered.
+  return <>{children}{aiFlag() && <Suspense fallback={null}><AssistantPanel /></Suspense>}</>;
 }

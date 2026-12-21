@@ -1,5 +1,8 @@
 import Link from "next/link";
+import AiProjectToggle from "@/components/v2/AiProjectToggle";
 import FeatureToggles from "@/components/v2/FeatureToggles";
+import { aiFlag } from "@/lib/ai/providers";
+import { loadStatus } from "@/lib/server/ai-data";
 import { Meter } from "@/components/project/ui";
 import { UUID, isSetup, loadBuild, progressOf, resumeStep, writeState } from "@/lib/server/v2-data";
 import { createClient } from "@/lib/supabase/server";
@@ -16,6 +19,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const next = resumeStep(b);
   const finished = total > 0 && !next;
   const issues = Object.values(b.notes).reduce((n, x) => n + x.issues, 0);
+  const ai = aiFlag() ? await loadStatus(await createClient(), id).catch(() => null) : null;
   const review = b.steps.filter((s) => { const r = b.results[s.id]; return r && r.status === "done" && r.source === "v2" && r.stepRevision < s.revision; }).length;
   return (
     <div className="stack">
@@ -39,6 +43,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         <Link className="card stack" href={`/projects/${id}`} style={{ textDecoration: "none", color: "inherit" }}><strong>Classic view</strong><span className="hint">Open this project in classic BuildLab.</span></Link>
       </div>
       <section className="card stack" aria-labelledby="ws"><h2 id="ws">Workspaces</h2><FeatureToggles projectId={id} presets={b.project.presets} features={b.project.features} canWrite={writeState().allowed} /></section>
+      {ai && ai.state === "ready" && <section className="card stack" aria-labelledby="aip"><h2 id="aip">Build Assistant</h2><AiProjectToggle projectId={id} enabled={ai.projectEnabled} canWrite={writeState().allowed} /></section>}
     </div>
   );
 }
