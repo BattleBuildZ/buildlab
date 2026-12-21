@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: data?.name ?? "Module" };
 }
 
-const itemView = (r: Record<string, unknown>): ItemView => ({ id: r.id as string, title: r.title as string, detail: (r.detail as string | null) ?? null, extra: (r.extra as string | null) ?? null, url: (r.url as string | null) ?? null, done: Boolean(r.done_at) });
+const itemView = (r: Record<string, unknown>): ItemView => ({ result: (r.result as ItemView["result"] | undefined), observed: (r.observed as string | null | undefined) ?? null, operator: (r.operator as string | null | undefined) ?? null, testedOn: (r.tested_on as string | null | undefined) ?? null, firmwareVersion: (r.firmware_version as string | null | undefined) ?? null, evidenceUrl: (r.evidence_url as string | null | undefined) ?? null, group: (r.group_label as string | null | undefined) ?? null, id: r.id as string, title: r.title as string, detail: (r.detail as string | null) ?? null, extra: (r.extra as string | null) ?? null, url: (r.url as string | null) ?? null, done: Boolean(r.done_at) });
 
 export default async function ModulePage({ params, searchParams }: { params: Promise<{ id: string; key: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id, key } = await params;
@@ -60,7 +60,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
     const tests = (t.data ?? []).filter((x) => x.kind === "test"), steps = s.data ?? [], prints = pr.data ?? [];
     const done = tests.filter((x) => x.done_at).length + steps.filter((x) => x.completed_at).length, total = tests.length + steps.length;
     const reviews: ReviewView[] = (rv.data ?? []).map((r) => ({ id: r.id as string, moduleId: (r.module_id as string | null) ?? null, partName: ((r.bom_parts as unknown as { name: string } | null)?.name) ?? null, kind: r.kind as ReviewView["kind"], subject: r.subject as string, detail: (r.detail as string | null) ?? null, source: (r.source as string | null) ?? null, resolved: Boolean(r.resolved_at), resolution: (r.resolution as string | null) ?? null }));
-    const mine = parts.ok ? parts.data.filter((p) => p.allocations.some((a) => a.moduleId === mod.id)) : [];
+    const mine = parts.ok ? parts.data.filter((p) => !p.archived && p.allocations.some((a) => a.moduleId === mod.id)) : [];
     body = (
       <div className="stack">
         <div className="sum-grid">
@@ -119,9 +119,13 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
     body = <MeasurePanel projectId={id} moduleId={mod.id} measures={measures} lift={(LIFT_MODULES as readonly string[]).includes(mod.key)} />;
   } else {
     const kinds = tab === "testing" ? ["test"] : tab === "troubleshooting" ? ["troubleshooting"] : tab === "files" ? ["reference"] : ["note", "revision"];
-    const r = await supabase.from("module_items").select("id,kind,title,detail,extra,url,done_at").eq("module_id", mod.id).in("kind", kinds).order("sort_order").order("created_at");
+    // Result fields and groups are from migration 0011; before it the checklist loads without them.
+    const itemCols = "id,kind,title,detail,extra,url,done_at";
+    const itemQ = (cols: string) => supabase.from("module_items").select(cols).eq("module_id", mod.id).in("kind", kinds).order("sort_order").order("created_at");
+    let r = await itemQ(`${itemCols},group_label,result,observed,operator,tested_on,firmware_version,evidence_url`);
+    if (r.error && isMissing(r.error)) r = await itemQ(itemCols);
     if (r.error) return fail("this section", r.error);
-    const rows = r.data ?? [];
+    const rows = (r.data ?? []) as unknown as Record<string, unknown>[];
     body = tab === "notes" ? (
       <div className="stack"><h3>Notes</h3><ItemsPanel projectId={id} moduleId={mod.id} kind="note" items={rows.filter((x) => x.kind === "note").map(itemView)} /><h3>Revisions</h3><ItemsPanel projectId={id} moduleId={mod.id} kind="revision" items={rows.filter((x) => x.kind === "revision").map(itemView)} /></div>
     ) : tab === "files" ? (
@@ -133,7 +137,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
     <>
       <div className="crumbs"><Link href="/projects">Projects</Link> / <Link href={`/projects/${id}`}>{project.name}</Link> / <Link href={`/projects/${id}/modules`}>Modules</Link> / {mod.name}</div>
       <div className="page-head">
-        <div><h1>{mod.name}</h1>{mod.purpose ? <p className="lede">{mod.purpose}</p> : null}<div className="row" style={{ marginTop: 10 }}><span className={`badge ${MODULE_STATUS_BADGE[mod.status]}`}>{MODULE_STATUS_LABEL[mod.status]}</span></div></div>
+        <div><h1>{mod.name}</h1>{mod.purpose ? <p className="lede">{mod.purpose}</p> : null}<div className="row" style={{ marginTop: 10 }}><span className={`badge ${MODULE_STATUS_BADGE[mod.status]}`}>{MODULE_STATUS_LABEL[mod.status]}</span>{mod.inactive ? <span className="badge badge-warn">Set aside (inactive)</span> : null}</div></div>
         <div className="row no-print"><EditModuleButton projectId={id} module={{ id: mod.id, name: mod.name, purpose: mod.purpose, overview: mod.overview, status: mod.status }} /></div>
       </div>
       <ModulesNav projectId={id} current="modules" />

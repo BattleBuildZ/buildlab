@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { deletePart, savePart, setAllocation, setPartOwned, setPartStatus } from "@/app/(app)/projects/[id]/modules/actions";
-import { budget, money, moduleLines, partLine, type PartCalc } from "@/lib/modules/budget";
+import { deletePart, savePart, setAllocation, setPartArchived, setPartOwned, setPartStatus } from "@/app/(app)/projects/[id]/modules/actions";
+import { budget, money, moduleLines, packsToBuy, partLine, type PartCalc } from "@/lib/modules/budget";
 import { COMPAT_BADGE, COMPAT_LABEL, COMPAT_STATUSES, PART_STATUSES, PART_STATUS_LABEL, SHARING, SHARING_LABEL, SPEC_STATUSES, type CompatStatus, type PartStatus, type Sharing, type SpecStatus } from "@/lib/modules/types";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, useRun } from "../project/ui";
@@ -13,8 +13,9 @@ export type PartView = {
   id: string; name: string; imageUrl: string | null; manufacturer: string | null; model: string | null; productUrl: string | null; datasheetUrl: string | null; sharing: Sharing;
   qtyOwned: number; unitPrice: number | null; supplyVolts: number | null; logicVolts: number | null; currentA: number | null; peakA: number | null; specStatus: SpecStatus;
   specSource: string | null; compat: CompatStatus; compatNote: string | null; status: PartStatus; hold: boolean; notes: string | null; allocations: { moduleId: string; qty: number }[];
+  packSize: number | null; measuredFit: string | null; archived: boolean; archiveReason: string | null;
 };
-const calc = (p: PartView): PartCalc => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations });
+export const calc = (p: PartView): PartCalc => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations, archived: p.archived, hold: p.hold, packSize: p.packSize });
 const q = (n: number) => String(Number(n.toFixed(2)));
 
 function PartForm({ projectId, part, modules, defaultModule, onDone }: { projectId: string; part?: PartView; modules: ModuleRef[]; defaultModule?: string; onDone: () => void }) {
@@ -27,7 +28,7 @@ function PartForm({ projectId, part, modules, defaultModule, onDone }: { project
       const input = {
         name: f.get("name"), imageUrl: f.get("imageUrl") ?? "", manufacturer: f.get("manufacturer") ?? "", model: f.get("model") ?? "", productUrl: f.get("productUrl") ?? "", datasheetUrl: f.get("datasheetUrl") ?? "",
         sharing: f.get("sharing"), qtyOwned: f.get("qtyOwned") ?? "0", unitPrice: f.get("unitPrice") ?? "", supplyVolts: f.get("supplyVolts") ?? "", logicVolts: f.get("logicVolts") ?? "", currentA: f.get("currentA") ?? "", peakA: f.get("peakA") ?? "",
-        specStatus: f.get("specStatus"), specSource: f.get("specSource") ?? "", compat: f.get("compat"), compatNote: f.get("compatNote") ?? "", status: f.get("status"), holdPurchase: f.get("hold") === "on", notes: f.get("notes") ?? "",
+        specStatus: f.get("specStatus"), specSource: f.get("specSource") ?? "", compat: f.get("compat"), compatNote: f.get("compatNote") ?? "", status: f.get("status"), holdPurchase: f.get("hold") === "on", notes: f.get("notes") ?? "", packSize: f.get("packSize") ?? "", measuredFit: f.get("measuredFit") ?? "",
       };
       const wanted = modules.map((m) => ({ id: m.id, qty: Number(f.get(`qty-${m.id}`) || 0) }));
       run(async () => {
@@ -53,6 +54,10 @@ function PartForm({ projectId, part, modules, defaultModule, onDone }: { project
         <div className="field"><label htmlFor="pt-price">Unit price ($)</label><input id="pt-price" name="unitPrice" className="input" inputMode="decimal" defaultValue={part?.unitPrice ?? ""} /></div>
         <div className="field"><label htmlFor="pt-owned">Quantity owned</label><input id="pt-owned" name="qtyOwned" className="input" inputMode="decimal" defaultValue={part?.qtyOwned ?? 0} /></div>
         <div className="field"><label htmlFor="pt-status">Status</label><select id="pt-status" name="status" className="select" defaultValue={part?.status ?? "planned"}>{PART_STATUSES.map((s) => <option key={s} value={s}>{PART_STATUS_LABEL[s]}</option>)}</select></div>
+      </div>
+      <div className="two">
+        <div className="field"><label htmlFor="pt-pack">Pack size (units per pack)</label><input id="pt-pack" name="packSize" className="input" inputMode="decimal" defaultValue={part?.packSize ?? ""} placeholder="blank if sold singly" /></div>
+        <div className="field"><label htmlFor="pt-fit">Measured fit</label><input id="pt-fit" name="measuredFit" className="input" maxLength={1000} defaultValue={part?.measuredFit ?? ""} placeholder="what you measured or checked against the real part" /></div>
       </div>
       <div className="four">
         <div className="field"><label htmlFor="pt-sv">Supply (V)</label><input id="pt-sv" name="supplyVolts" className="input" inputMode="decimal" defaultValue={part?.supplyVolts ?? ""} /></div>
@@ -132,7 +137,7 @@ function PartCard({ projectId, part, modules }: { projectId: string; part: PartV
       <dl className="def-list">
         <div><dt>Needed</dt><dd><b>{q(l.required)}</b></dd></div>
         <div><dt>Owned</dt><dd><OwnedInput projectId={projectId} part={part} /></dd></div>
-        <div><dt>To buy</dt><dd><b>{q(l.toBuy)}</b></dd></div>
+        <div><dt>To buy</dt><dd><b>{q(l.toBuy)}</b>{packsToBuy({ packSize: part.packSize, toBuy: l.toBuy }) !== null ? <span className="hint block">{packsToBuy({ packSize: part.packSize, toBuy: l.toBuy })} pack{packsToBuy({ packSize: part.packSize, toBuy: l.toBuy }) === 1 ? "" : "s"} of {q(part.packSize ?? 0)}</span> : null}</dd></div>
         <div><dt>Unit price</dt><dd>{money(part.unitPrice)}</dd></div>
         <div><dt>Total cost</dt><dd>{money(l.lineCost)}</dd></div>
         <div><dt>Voltage</dt><dd>{[part.supplyVolts !== null ? `supply ${part.supplyVolts} V` : null, part.logicVolts !== null ? `logic ${part.logicVolts} V` : null].filter(Boolean).join(", ") || "not set"}</dd></div>
@@ -141,6 +146,7 @@ function PartCard({ projectId, part, modules }: { projectId: string; part: PartV
       </dl>
       {part.compatNote ? <p className="hint prewrap">{part.compatNote}</p> : null}
       {part.notes ? <p className="hint prewrap">{part.notes}</p> : null}
+      {part.measuredFit ? <p className="hint prewrap">Measured fit: {part.measuredFit}</p> : null}
       <p className="hint">{part.datasheetUrl ? <><a href={part.datasheetUrl} target="_blank" rel="noopener noreferrer">Datasheet</a> · </> : null}{part.specSource ? `Source: ${part.specSource}` : ""}</p>
       <Modal open={editing} onClose={() => setEditing(false)} title={`Edit ${part.name}`} wide>
         <PartForm projectId={projectId} part={part} modules={modules} onDone={() => setEditing(false)} />
@@ -152,8 +158,21 @@ function PartCard({ projectId, part, modules }: { projectId: string; part: PartV
   );
 }
 
-export function HardwareTracker({ projectId, parts, modules }: { projectId: string; parts: PartView[]; modules: ModuleRef[] }) {
+function ArchivedRow({ projectId, part }: { projectId: string; part: PartView }) {
+  const { pending, error, run } = useRun();
+  return (
+    <li className="check-row">
+      <div className="check-main"><span><b>{part.name}</b><span className="hint block">{[part.archiveReason, part.unitPrice !== null ? `price kept: ${money(part.unitPrice)}` : null, part.qtyOwned ? `${q(part.qtyOwned)} owned` : null, PART_STATUS_LABEL[part.status]].filter(Boolean).join(" · ")}</span></span></div>
+      <span className="no-print"><button type="button" className="btn btn-sm" disabled={pending} onClick={() => run(() => setPartArchived(projectId, part.id, false))}>Restore</button><ErrorLine error={error} /></span>
+    </li>
+  );
+}
+
+export function HardwareTracker({ projectId, parts: all, modules }: { projectId: string; parts: PartView[]; modules: ModuleRef[] }) {
   const [adding, setAdding] = useState(false);
+  // Parts replaced by a newer plan stay in the project (with their prices and history) but out of every total.
+  const parts = all.filter((p) => !p.archived);
+  const archived = all.filter((p) => p.archived);
   const [mod, setMod] = useState("");
   const [status, setStatus] = useState("");
   const b = budget(parts.map(calc));
@@ -165,7 +184,7 @@ export function HardwareTracker({ projectId, parts, modules }: { projectId: stri
         <div className="sum-tile"><span className="label">components</span><strong>{b.parts}</strong></div>
         <div className="sum-tile"><span className="label">{b.unpriced ? `${b.unpriced} have no price yet` : "every part has a price"}</span><strong>{b.unpriced ? `${b.parts - b.unpriced} priced` : "all priced"}</strong></div>
         <div className="sum-tile"><span className="label">total cost of what is priced</span><strong>{money(b.totalCost)}</strong></div>
-        <div className="sum-tile"><span className="label">still to buy (after what you own)</span><strong>{money(b.cashNeeded)}</strong></div>
+        <div className="sum-tile"><span className="label">still to buy (after what you own{b.held ? `; ${b.held} on hold left out` : ""})</span><strong>{money(b.cashNeeded)}</strong></div>
         <div className="sum-tile"><span className="label">saved by counting shared parts once</span><strong>{money(b.savedBySharing)}</strong></div>
       </div>
       <p className="hint">{counts.map((c) => `${c.n} ${PART_STATUS_LABEL[c.s].toLowerCase()}`).join(" · ")}. Costs leave out parts without a price, so they are a floor, not an estimate.</p>
@@ -175,6 +194,12 @@ export function HardwareTracker({ projectId, parts, modules }: { projectId: stri
         <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>Add component</button>
       </div>
       {shown.length === 0 ? <p className="empty-inline">{parts.length ? "Nothing matches those filters." : "No components yet."}</p> : shown.map((p) => <PartCard key={p.id} projectId={projectId} part={p} modules={modules} />)}
+      {archived.length ? (
+        <details className="card section">
+          <summary><b>Superseded parts ({archived.length})</b> <span className="hint">kept with their prices, left out of every total</span></summary>
+          <ul className="checklist" style={{ listStyle: "none", padding: 0, margin: 0 }}>{archived.map((p) => <ArchivedRow key={p.id} projectId={projectId} part={p} />)}</ul>
+        </details>
+      ) : null}
       <Modal open={adding} onClose={() => setAdding(false)} title="Add component" wide><PartForm projectId={projectId} modules={modules} defaultModule={mod || undefined} onDone={() => setAdding(false)} /></Modal>
     </div>
   );
@@ -183,8 +208,9 @@ export function HardwareTracker({ projectId, parts, modules }: { projectId: stri
 // What one module needs, and what of that is still to buy. Shared parts show this module's quantity but are never added to a total here.
 export function ModuleHardware({ projectId, moduleId, parts, modules, holdNote }: { projectId: string; moduleId: string; parts: PartView[]; modules: ModuleRef[]; holdNote: boolean }) {
   const [adding, setAdding] = useState(false);
-  const mine = parts.filter((p) => p.allocations.some((a) => a.moduleId === moduleId));
-  const lines = new Map(moduleLines(parts.map(calc), moduleId).map((l) => [l.id, l]));
+  const live = parts.filter((p) => !p.archived);
+  const mine = live.filter((p) => p.allocations.some((a) => a.moduleId === moduleId));
+  const lines = new Map(moduleLines(live.map(calc), moduleId).map((l) => [l.id, l]));
   const shopping = mine.filter((p) => partLine(calc(p)).toBuy > 0);
   const own = budget(mine.filter((p) => p.sharing === "per_module").map((p) => ({ ...calc(p), allocations: p.allocations.filter((a) => a.moduleId === moduleId) })));
   return (

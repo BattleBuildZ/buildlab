@@ -21,6 +21,7 @@ electronics inventory with manual testing. Next.js (App Router) + Supabase + Ver
 | E3 | **Guided setup** in the GPIO tab: pick a part (push button, limit switch, LED, illuminated button, HC-SR04, I2C device, motor driver) and get recommended pins with reasons, a wiring diagram, numbered wiring steps, ESPHome YAML and test steps; asks instead of guessing when a fact is missing | built and tested locally; no new SQL (uses migration 0008) |
 | C1 | **Cut list optimizer, linear lumber** (Optimize cuts link on the project's Cut List): your stock library, saw kerf and end trim, board layouts drawn to scale, pricing (piece, board foot, linear foot, linear inch, square foot, package), owned stock counted as value not cash, saved plans, approval, purchasing list with actual costs and CSV, cutting checklist, hardware prices | built and tested locally; **needs migration 0009** |
 | S1 | **Smart Workbench, foundation** (Electronics Projects > New > Smart Workbench): one project with 8 modules imported from the One-Dial Workbench guide, 12 sections per module, a master hardware list that counts shared parts once, a 10-phase build sequence with dependencies, a review list of missing or conflicting facts, firmware versions | built and tested locally; **needs migration 0010** |
+| S2 | **Update specs: Dust Collection, revision 2** (`dust-selector-uno-v2`; "Update specs" link on a project named Dust Collection): one Uno R3 drives the NEMA 17 selector and the 28BYJ-48 button presser. Preview, then apply; safe to repeat; your edits stay. Test results (Pending / Pass / Fail / Blocked), pack sizes, in-cart status, archived earlier plans. **Needs migration 0011.** No firmware, simulator or touchscreen code yet. | built |
 | 6 | Project / electronics integration | partly built (E1, E2, E3) |
 | 7 | Automated test bench | later |
 
@@ -172,6 +173,17 @@ thickness) or a cylinder (diameter, length). Each piece has a name, a fabricatio
 - Code: `src/lib/modules/` (pure; `tests/unit/modules.test.ts`), `src/lib/server/modules-*.ts`, `src/app/(app)/electronics/projects/workshop-actions.ts`, `src/app/(app)/projects/[id]/{modules,hardware,sequence,review,firmware}/`, `src/components/modules/`. SQL test: `supabase/tests/08_smart_workbench.sql`.
 - Not built yet (later patches): the electronics planner (cross-module pin conflict check, voltage warnings, power-load calculator, wire colours, reserved pins), full firmware management (combined config, calibration values, test results, error logs), file uploads per module (use links and the project Files panel for now), the live dashboard, feeding the master list into hardware items and the optimizer purchasing list, power and ground in the wiring diagram.
 
+## Update specs: Dust Collection revision 2 (phase S2)
+
+- **Where:** open the Dust Collection project and use **Update specs** (or `/projects/<id>/updates/dust-selector-uno-v2`). It shows what it will do, lets you un-tick any guess, and only then writes. It runs as you, with your permissions. It cannot start any equipment.
+- **Safe to repeat.** Every record it writes carries a revision key (`dust-selector-uno-v2:...`) and a fingerprint. A repeat run finds the same records, changes nothing that is already current, and leaves anything you edited alone ("Your edit kept"). Rows you already had (matched by name) are filled where blank and never overwritten; a part you priced keeps its price and owned count.
+- **What it sets up:** a shared "Selector and presser" module; 21 parts (only the Uno R3, NEMA 17 and 28BYJ-48 are marked owned; nothing is priced; every spec is Provisional; the MG90S is an optional fallback and is held); the earlier plans (rotary dial, Mega, ESPHome controller, purchased actuator, DC motor / H-bridge, potentiometer, magnet sensors, rod kit, printed stage base, servo, duplicate 42CH board) are **archived**, not deleted, and left out of every total; Router and General Hose stay inactive; seven build stages with steps and dependencies; 56 checks, all **Pending**; measurements (80 / 160 / 200 mm, route coordinates, 200 pulses per mm, 16,000 pulses per 80 mm) stored as assumptions with measured fields empty; 11 printed parts; the selector cut-list assembly (needs review, no dimensions); the Uno pin map (D2 to D13, A0 to A3) as a draft; a review list.
+- **Test results:** each check can be Pending, Pass, Fail or Blocked with what you observed, operator, date, firmware version and an evidence link. Ticking a check still means Pass.
+- **Hardware list:** pack size and packs to buy (price stays per unit, nothing is invented), measured fit, "In cart (not confirmed)" status, a "Superseded parts" list with Restore. Held parts count toward cost but not cash still needed.
+- **Not built:** Uno and ESP32 firmware, simulator, touchscreen preview, bench-test report, the revised input-test sketch (D5, D6, A0). The existing DustPorts.ino is not in this repo and is untouched. Existing pin assignments are flagged for review, not changed.
+- **Local control rule:** BuildLab documents and stores measurements. Machine operation runs locally and offline; there are no web motion controls or remote starts.
+- Code: `src/lib/updates/` (`reconcile.ts` engine, `dust-selector-v2.ts` data), `src/lib/server/dust-update.ts`, `src/app/(app)/projects/[id]/updates/`, `src/components/updates/`. SQL: `supabase/migrations/0011_project_updates.sql`, test `supabase/tests/09_project_updates.sql`, unit tests `tests/unit/updates.test.ts`.
+
 ## 3D Designs tool (design phase D1)
 
 - Sidebar: Tools, 3D Designs (`/tools/designs`). Designs are saved per account, not tied to a project, and open on any device. A design can be attached to one project.
@@ -197,7 +209,7 @@ Live: https://buildlab-phi.vercel.app (Vercel project `buildlab`, deploys from `
 ## Database tests
 
 `supabase/tests/` runs the migrations against plain Postgres with a small Supabase stub (never apply the stub to a real project):
-`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql`, `06_gpio_manager.sql`, `07_cut_optimizer.sql` and `08_smart_workbench.sql`. Unit tests (`npm test`) cover the GPIO rules and the guided setup (`tests/unit/gpio.test.ts`, `tests/unit/guided.test.ts`) and the optimizer (`tests/unit/optimizer.test.ts`).
+`00_supabase_stub.sql`, then the migrations, then `01_behavior.sql`, `02_*.sql`, `03_designs.sql`, `04_design_cut_list.sql`, `05_electronics_projects.sql`, `06_gpio_manager.sql`, `07_cut_optimizer.sql`, `08_smart_workbench.sql` and `09_project_updates.sql`. Unit tests (`npm test`) cover the GPIO rules and the guided setup (`tests/unit/gpio.test.ts`, `tests/unit/guided.test.ts`) and the optimizer (`tests/unit/optimizer.test.ts`).
 
 ## Deleting data
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/result";
 
 // Shared by the module actions and the Smart Workbench creator. Not a "use server" file: it exports plain helpers.
-export const SETUP = "Modules are not set up yet. Run migration 0010 in the Supabase SQL editor, then reload.";
+export const SETUP = "Modules are not set up yet. Run migrations 0010 and 0011 in the Supabase SQL editor, then reload.";
 export const uuid = z.string().uuid("Unknown item.");
 export const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 export const first = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again.";

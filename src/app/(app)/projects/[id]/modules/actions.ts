@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { parseInch, parseMm } from "@/lib/dimensions";
 import { wouldLoop } from "@/lib/modules/phases";
-import { COMPAT_STATUSES, FIRMWARE_KINDS, MEASURE_KINDS, MEASURE_STATUSES, MODULE_STATUSES, PART_STATUSES, REVIEW_KINDS, SHARING, SPEC_STATUSES, slugOf } from "@/lib/modules/types";
-import { bad, done, fail, first, optionalUrl, refreshModules, uuid } from "@/lib/server/modules-common";
+import { COMPAT_STATUSES, FIRMWARE_KINDS, MEASURE_KINDS, MEASURE_STATUSES, MODULE_STATUSES, PART_STATUSES, REVIEW_KINDS, SHARING, SPEC_STATUSES, TEST_RESULTS, slugOf } from "@/lib/modules/types";
+import { bad, done, fail, first, isMissing, optionalUrl, refreshModules, uuid } from "@/lib/server/modules-common";
 import type { ActionResult } from "@/lib/result";
 import { createClient } from "@/lib/supabase/server";
 
@@ -70,9 +70,29 @@ export async function setItemDone(projectId: string, itemId: string, value: bool
   const supabase = await createClient();
   const patch: Record<string, unknown> = { done_at: value ? new Date().toISOString() : null };
   if (result !== undefined) patch.detail = result.trim().slice(0, 6000) || null;
-  const r = await supabase.from("module_items").update(patch).eq("id", itemId).eq("project_id", projectId).select("id,done_at");
+  // A ticked test is a pass; unticking returns it to pending. (result is from migration 0011; before it only the tick is saved.)
+  let r = await supabase.from("module_items").update({ ...patch, result: value ? "pass" : "pending" }).eq("id", itemId).eq("project_id", projectId).select("id,done_at");
+  if (r.error && isMissing(r.error)) r = await supabase.from("module_items").update(patch).eq("id", itemId).eq("project_id", projectId).select("id,done_at");
   if (!r.error && (r.data ?? []).length === 1 && Boolean(r.data![0].done_at) !== value) return fail("The change was not saved.");
   return done(r, projectId, "That item no longer exists.");
+}
+
+const resultSchema = z.object({
+  result: z.enum(TEST_RESULTS), observed: text(2000), operator: text(120), testedOn: z.string().trim().refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Use a date like 2026-12-21."),
+  firmwareVersion: text(80), evidenceUrl: optionalUrl,
+});
+// Record how a test went: Pending, Pass, Fail or Blocked, with what was observed, who ran it, when, on which firmware, and where the evidence is.
+export async function setTestResult(projectId: string, itemId: string, input: unknown): Promise<ActionResult> {
+  if (!ids(projectId, itemId)) return fail("Unknown item.");
+  const p = resultSchema.safeParse(input);
+  if (!p.success) return fail(first(p.error));
+  const d = p.data;
+  const supabase = await createClient();
+  const r = await supabase.from("module_items").update({
+    result: d.result, observed: d.observed || null, operator: d.operator || null, tested_on: d.testedOn || null, firmware_version: d.firmwareVersion || null, evidence_url: d.evidenceUrl || null,
+    done_at: d.result === "pass" ? new Date().toISOString() : null,
+  }).eq("id", itemId).eq("project_id", projectId).eq("kind", "test").select("id");
+  return done(r, projectId, "That check no longer exists.");
 }
 export async function deleteItem(projectId: string, itemId: string): Promise<ActionResult> {
   if (!ids(projectId, itemId)) return fail("Unknown item.");
@@ -112,11 +132,14 @@ const partSchema = z.object({
   sharing: z.enum(SHARING), qtyOwned: num("Quantity owned", 100000), unitPrice: num("Unit price", 10000000), supplyVolts: num("Supply voltage", 1000), logicVolts: num("Logic voltage", 60),
   currentA: num("Current", 100000), peakA: num("Peak current", 100000), specStatus: z.enum(SPEC_STATUSES), specSource: text(300), compat: z.enum(COMPAT_STATUSES), compatNote: text(1000),
   status: z.enum(PART_STATUSES), holdPurchase: z.boolean(), notes: text(2000),
+  packSize: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" || v === null ? null : Number(v))).refine((v) => v === null || (Number.isFinite(v) && v > 0 && v <= 100000), "Pack size must be a number above 0, or left blank."),
+  measuredFit: z.string().trim().max(1000).optional(),
 });
 const partRow = (d: z.infer<typeof partSchema>) => ({
   name: d.name, image_url: d.imageUrl || null, manufacturer: d.manufacturer || null, model: d.model || null, product_url: d.productUrl || null, datasheet_url: d.datasheetUrl || null,
   sharing: d.sharing, qty_owned: d.qtyOwned ?? 0, unit_price: d.unitPrice, supply_volts: d.supplyVolts, logic_volts: d.logicVolts, current_a: d.currentA, peak_current_a: d.peakA,
   spec_status: d.specStatus, spec_source: d.specSource || null, compat_status: d.compat, compat_note: d.compatNote || null, status: d.status, hold_purchase: d.holdPurchase, notes: d.notes || null,
+  pack_size: d.packSize, measured_fit: d.measuredFit || null,
 });
 export async function savePart(projectId: string, partId: string | null, input: unknown, moduleId?: string | null, qty?: number): Promise<ActionResult<{ id: string }>> {
   if (!ids(projectId) || (partId !== null && !ids(partId)) || (moduleId && !ids(moduleId))) return fail("Unknown item.");
@@ -139,6 +162,13 @@ export async function savePart(projectId: string, partId: string | null, input: 
     if (!a.ok) return a;
   }
   return { ok: true, data: { id: newId } };
+}
+// Archive a part replaced by a newer plan (or bring it back). Archived parts keep their price and history and are left out of every total.
+export async function setPartArchived(projectId: string, partId: string, archived: boolean, reason?: string): Promise<ActionResult> {
+  if (!ids(projectId, partId)) return fail("Unknown item.");
+  const supabase = await createClient();
+  const patch = archived ? { archived_at: new Date().toISOString(), archive_reason: (reason ?? "").trim().slice(0, 500) || "Set aside by you" } : { archived_at: null, archive_reason: null };
+  return done(await supabase.from("bom_parts").update(patch).eq("id", partId).eq("project_id", projectId).select("id"), projectId, "That component no longer exists.");
 }
 export async function deletePart(projectId: string, partId: string): Promise<ActionResult> {
   if (!ids(projectId, partId)) return fail("Unknown item.");

@@ -40,17 +40,19 @@ export default async function ModulesPage({ params }: { params: Promise<{ id: st
   const broke = [items, steps, meas, reviews, prints, fw].find((r) => r.error && !isMissing(r.error));
   if (broke?.error) return <>{head}<div className="error" role="alert">Could not load the modules: {broke.error.message}</div></>;
   const rows = (r: { data: unknown } | null) => ((r?.data ?? []) as Record<string, unknown>[]);
-  const partsData = parts.ok ? parts.data : [];
-  const bud = budget(partsData.map((p) => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations })));
+  const partsData = parts.ok ? parts.data.filter((p) => !p.archived) : [];   // superseded parts stay in the project but count nowhere
+  const calcOf = (p: (typeof partsData)[number]) => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations, hold: p.hold });
+  const bud = budget(partsData.map(calcOf));
+  const setAside = mods.data.filter((m) => m.inactive);
   const openReview = rows(reviews).filter((r) => !r.resolved_at).length;
 
-  const stat = mods.data.map((m) => {
+  const stat = mods.data.filter((m) => !m.inactive).map((m) => {
     const t = rows(items).filter((x) => x.module_id === m.id), s = rows(steps).filter((x) => x.module_id === m.id), pr = rows(prints).filter((x) => x.module_id === m.id);
     const mine = partsData.filter((p) => p.allocations.some((a) => a.moduleId === m.id));
     const total = t.length + s.length, done = t.filter((x) => x.done_at).length + s.filter((x) => x.completed_at).length;
     return {
       m, total, done, steps: s.length, stepsDone: s.filter((x) => x.completed_at).length, checks: t.length, checksDone: t.filter((x) => x.done_at).length,
-      parts: mine.length, toBuy: mine.filter((p) => partLine({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations }).toBuy > 0).length,
+      parts: mine.length, toBuy: mine.filter((p) => partLine(calcOf(p)).toBuy > 0).length,
       toMeasure: rows(meas).filter((x) => x.module_id === m.id && x.status === "to_measure").length, review: rows(reviews).filter((x) => x.module_id === m.id && !x.resolved_at).length,
       printed: pr.length, printedDone: pr.filter((x) => x.completed_at).length, firmware: rows(fw).filter((x) => x.module_id === m.id).length,
     };
@@ -86,6 +88,12 @@ export default async function ModulesPage({ params }: { params: Promise<{ id: st
               </article>
             ))}
           </div>
+          {setAside.length ? (
+            <section className="card section" aria-labelledby="h-aside">
+              <h2 id="h-aside">Set aside</h2>
+              <p className="hint">Inactive routes are kept, not deleted, and are left out of progress and estimates: {setAside.map((m, i) => <span key={m.id}>{i ? ", " : ""}<Link href={`/projects/${id}/modules/${m.key}`}>{m.name}</Link></span>)}.</p>
+            </section>
+          ) : null}
           <section className="card section" aria-labelledby="h-live">
             <h2 id="h-live">Planned: live workshop dashboard</h2>
             <p className="hint">Not built. Planned to show workstation heights, vacuum running status, the selected dust route, controller connectivity, sensor readings, maintenance alerts and fault history.</p>

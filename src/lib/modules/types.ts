@@ -25,9 +25,9 @@ export type MeasureStatus = (typeof MEASURE_STATUSES)[number];
 export const MEASURE_STATUS_LABEL: Record<MeasureStatus, string> = { to_measure: "To measure", assumed: "Assumed", nominal: "Nominal (from a spec)", recorded: "Recorded", verified: "Verified" };
 export const MEASURE_STATUS_BADGE: Record<MeasureStatus, string> = { to_measure: "badge-bad", assumed: "badge-warn", nominal: "badge-warn", recorded: "badge-type", verified: "badge-ok" };
 
-export const PART_STATUSES = ["planned", "ordered", "received", "installed", "tested"] as const;
+export const PART_STATUSES = ["planned", "in_cart", "ordered", "received", "installed", "tested"] as const;
 export type PartStatus = (typeof PART_STATUSES)[number];
-export const PART_STATUS_LABEL: Record<PartStatus, string> = { planned: "Planned", ordered: "Ordered", received: "Received", installed: "Installed", tested: "Tested" };
+export const PART_STATUS_LABEL: Record<PartStatus, string> = { planned: "Planned", in_cart: "In cart (not confirmed)", ordered: "Ordered", received: "Received", installed: "Installed", tested: "Tested" };
 export const COMPAT_STATUSES = ["unchecked", "compatible", "needs_adapter", "incompatible", "conflict"] as const;
 export type CompatStatus = (typeof COMPAT_STATUSES)[number];
 export const COMPAT_LABEL: Record<CompatStatus, string> = { unchecked: "Not checked", compatible: "Compatible", needs_adapter: "Needs an adapter", incompatible: "Not compatible", conflict: "Conflicting data" };
@@ -49,3 +49,9 @@ export const FIRMWARE_KIND_LABEL: Record<FirmwareKind, string> = { component_tes
 
 // Where a requested module key is not one of ours: keys are lower-case words joined by dashes.
 export const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+
+// Test checklist results. A test starts Pending; ticking it passes it.
+export const TEST_RESULTS = ["pending", "pass", "fail", "blocked"] as const;
+export type TestResult = (typeof TEST_RESULTS)[number];
+export const TEST_RESULT_LABEL: Record<TestResult, string> = { pending: "Pending", pass: "Pass", fail: "Fail", blocked: "Blocked" };
+export const TEST_RESULT_BADGE: Record<TestResult, string> = { pending: "badge-type", pass: "badge-ok", fail: "badge-bad", blocked: "badge-warn" };

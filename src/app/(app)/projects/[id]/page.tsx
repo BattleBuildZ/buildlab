@@ -155,6 +155,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         <a href="#steps">Build Steps</a>
         {designs ? <a href="#designs">3D Designs</a> : null}
         {moduleCount > 0 ? <Link href={`/projects/${project.id}/modules`}>Modules</Link> : null}
+        {/dust/i.test(project.name) ? <Link href={`/projects/${project.id}/updates/dust-selector-uno-v2`}>Update specs</Link> : null}
         <Link href={`/projects/${project.id}/workbench`}>Workbench</Link>
       </nav>
 
