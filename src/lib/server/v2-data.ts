@@ -3,7 +3,7 @@ import { featuresForPresets, isFeature, isPreset, type Feature, type Preset } fr
 import { formatLocator, type Locator } from "@/lib/v2/guide";
 import type { ExBlock, ExCheck, ExResource, ExStep, ImportState, MapRow } from "@/lib/v2/merge";
 import { v2Enabled, writeTarget } from "@/lib/v2/target";
-import type { V2Build, V2Group, V2Project, V2Resource, V2Result, V2Step } from "@/lib/v2/types";
+import type { V2Build, V2Group, V2Module, V2Project, V2Resource, V2Result, V2Step } from "@/lib/v2/types";
 import { createClient } from "@/lib/supabase/server";
 import { isMissing } from "./modules-common";
 
@@ -40,6 +40,17 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
     supabase.from("step_notes").select("step_id,kind").eq("project_id", projectId),
   ]);
   for (const r of [ph, st, bl, ck, dp, rs, run, nt]) if (r.error) { if (isMissing(r.error)) return { setup: true }; throw new Error(r.error.message); }
+  // Smart Workbench data that Build now shows: phase criteria, phase dependencies, step-to-module links. Read tolerantly, because
+  // the columns and tables come from migration 0010; without them Build simply has nothing extra to show.
+  const [crit, pdeps, mods, smod] = await Promise.all([
+    supabase.from("build_phases").select("id,completion_criteria").eq("project_id", projectId),
+    supabase.from("build_phase_deps").select("phase_id,depends_on_phase_id").eq("project_id", projectId),
+    supabase.from("project_modules").select("id,key,name,sort_order").eq("project_id", projectId).order("sort_order"),
+    supabase.from("build_steps").select("id,module_id").eq("project_id", projectId).not("module_id", "is", null),
+  ]);
+  const criteriaOf = new Map<string, string | null>(crit.error ? [] : (crit.data ?? []).map((r) => [r.id as string, (r.completion_criteria as string | null) ?? null]));
+  const moduleOf = new Map<string, string>(smod.error ? [] : (smod.data ?? []).map((r) => [r.id as string, r.module_id as string]));
+  const modules: V2Module[] = mods.error ? [] : (mods.data ?? []).map((m) => ({ id: m.id as string, key: m.key as string, name: m.name as string }));
 
   const byKey = <T extends { sort_key: string; id: string }>(a: T, b: T) => (a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : a.id < b.id ? -1 : 1);
   const blocksOf = new Map<string, ExBlock[]>();
@@ -55,7 +66,7 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
   const reqOf = new Map<string, string[]>();
   for (const d of dp.data ?? []) reqOf.set(d.step_id, [...(reqOf.get(d.step_id) ?? []), d.requires_step_id]);
 
-  const groups: V2Group[] = (ph.data ?? []).map((g) => ({ id: g.id, name: g.name, sortOrder: g.sort_order }));
+  const groups: V2Group[] = (ph.data ?? []).map((g) => ({ id: g.id, name: g.name, sortOrder: g.sort_order, criteria: criteriaOf.get(g.id) ?? null, dependsOn: pdeps.error ? [] : (pdeps.data ?? []).filter((d) => d.phase_id === g.id).map((d) => d.depends_on_phase_id as string) }));
   const rank = new Map(groups.map((g) => [g.id, g.sortOrder]));
   const rows = (st.data ?? []).filter((s) => opts.archived || !s.archived_at);
   const keysReady = rows.every((s) => s.sort_key !== null);
@@ -67,7 +78,7 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
       if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
       return a.created_at < b.created_at ? -1 : 1;
     })
-    .map((s) => ({ id: s.id, title: s.title, instructions: s.instructions, notes: s.notes, estMinutes: s.est_minutes, optional: s.optional, groupId: s.phase_id, sortKey: s.sort_key, revision: s.revision, archived: !!s.archived_at, blocks: blocksOf.get(s.id) ?? [], checks: checksOf.get(s.id) ?? [], requires: reqOf.get(s.id) ?? [], completedInV1: !!s.completed_at }));
+    .map((s) => ({ id: s.id, title: s.title, instructions: s.instructions, notes: s.notes, estMinutes: s.est_minutes, optional: s.optional, groupId: s.phase_id, moduleId: moduleOf.get(s.id) ?? null, sortKey: s.sort_key, revision: s.revision, archived: !!s.archived_at, blocks: blocksOf.get(s.id) ?? [], checks: checksOf.get(s.id) ?? [], requires: reqOf.get(s.id) ?? [], completedInV1: !!s.completed_at }));
 
   const resources: V2Resource[] = (rs.data ?? []).map((r) => ({ id: r.id, kind: r.kind, title: r.title, url: r.url, path: r.path, currentRevision: r.current_revision, archived: !!r.archived_at, refTable: r.ref_table, refId: r.ref_id }));
 
@@ -87,7 +98,7 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
   }
   const notes: V2Build["notes"] = {};
   for (const n of nt.data ?? []) { const e = (notes[n.step_id] ??= { notes: 0, issues: 0 }); if (n.kind === "issue") e.issues++; else e.notes++; }
-  return { project, groups, steps, resources, runId, results, cursor, notes, keysReady };
+  return { project, groups, modules, steps, resources, runId, results, cursor, notes, keysReady };
 }
 export const isSetup = (b: V2Build | Missing | null): b is Missing => !!b && "setup" in b;
 

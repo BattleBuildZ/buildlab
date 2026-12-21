@@ -19,6 +19,7 @@ export function refreshModules(projectId: string) {
   revalidatePath(`/projects/${projectId}/sequence`);
   revalidatePath(`/projects/${projectId}/review`);
   revalidatePath(`/electronics/projects/${projectId}`);
+  revalidatePath("/v2/projects/[id]", "layout"); // the 2.0 Build tab shows phase criteria, dependencies and module links
 }
 
 // A write must change exactly the rows it was meant to. This turns the read-back into an ActionResult.

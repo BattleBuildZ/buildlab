@@ -97,6 +97,7 @@ function StepView({ build, step, idx, total, steps, go, canWrite }: { build: V2B
   const needsReview = result?.status === "done" && result.source === "v2" && result.stepRevision < step.revision;
   const prereq = step.requires.map((id) => steps.find((s) => s.id === id)).filter((s): s is V2Step => !!s && !isDone(build.results[s.id]));
   const issues = build.notes[step.id]?.issues ?? 0;
+  const phase = build.groups.find((g) => g.id === step.groupId) ?? null;
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -150,6 +151,11 @@ function StepView({ build, step, idx, total, steps, go, canWrite }: { build: V2B
           {result?.status === "blocked" && <span className="v2-flag">Blocked: {result.blockedReason}</span>}
         </div>
         <h1>{step.title}</h1>
+        {phase && (phase.criteria || phase.dependsOn.length > 0) && (
+          <p className="hint prewrap" aria-label="Phase">
+            {phase.name}{phase.dependsOn.length > 0 ? ` · waits on ${phase.dependsOn.map((d) => `${build.groups.find((g) => g.id === d)?.name ?? "a removed phase"}`).join(", ")}` : ""}{phase.criteria ? `\nFinished when: ${phase.criteria}` : ""}
+          </p>
+        )}
         {step.instructions && <p className="ws-action prewrap">{step.instructions}</p>}
 
         {prereq.length > 0 && (

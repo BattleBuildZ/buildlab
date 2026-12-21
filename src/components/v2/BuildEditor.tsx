@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { applyImportV2, createGroup, createStepV2, duplicateStepV2, moveStepV2, setStepArchived } from "@/app/(v2)/v2/actions";
 import Modal from "@/components/Modal";
+import PhaseSettings from "@/components/modules/PhaseSettings";
 import { ErrorLine, useRun } from "@/components/project/ui";
+import { phaseStates, type PhaseState } from "@/lib/modules/phases";
 import { TEMPLATES } from "@/lib/v2/templates";
 import type { V2Build } from "@/lib/v2/types";
 import StepEditor, { type Asset, type Hist } from "./StepEditor";
 
 type Toast = { msg: string; undo?: () => void } | null;
+const PHASE_LABEL: Record<PhaseState, string> = { done: "Done", in_progress: "In progress", ready: "Ready to start", blocked: "Waiting", empty: "" };
 
 export default function BuildEditor({ build, assets, history, selectedId, newMode, canWrite }: { build: V2Build; assets: Asset[]; history: Hist[]; selectedId: string | null; newMode: boolean; canWrite: boolean }) {
   const router = useRouter();
@@ -21,6 +24,7 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
   const [newTitle, setNewTitle] = useState("");
   const [groupName, setGroupName] = useState("");
   const [tpl, setTpl] = useState(false);
+  const [phaseOpen, setPhaseOpen] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const act = useRun();
@@ -29,6 +33,11 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
   const archived = build.steps.filter((s) => s.archived);
   const selected = build.steps.find((s) => s.id === selectedId) ?? null;
   const groupOf = (id: string | null) => build.groups.find((g) => g.id === id);
+
+  // Phase state comes from the same rule as Classic's Build sequence: finished when every step is done or skipped.
+  const isDone = (id: string) => ["done", "skipped"].includes(build.results[id]?.status ?? "");
+  const states = phaseStates(build.groups.map((g) => { const st = live.filter((s) => s.groupId === g.id); return { id: g.id, total: st.length, done: st.filter((s) => isDone(s.id)).length }; }), build.groups.flatMap((g) => g.dependsOn.map((d) => ({ phaseId: g.id, dependsOn: d }))));
+  const phaseOf = (id: string | null) => build.groups.find((g) => g.id === id);
 
   const needle = q.trim().toLowerCase();
   const match = (s: (typeof live)[number]) => !needle || [s.title, s.instructions ?? "", ...s.blocks.map((b) => b.text), ...s.checks.map((c) => c.text)].join("\n").toLowerCase().includes(needle);
@@ -81,6 +90,7 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
         <div className="row">
           <Link className="btn btn-primary" href={`/v2/projects/${build.project.id}/workshop`}>Workshop Mode</Link>
           <Link className="btn" href={`/v2/projects/${build.project.id}/build/import`}>Paste or import a guide</Link>
+          <Link className="btn" href={`/v2/projects/${build.project.id}/build/print`}>Print instructions</Link>
           <button type="button" className="btn" onClick={() => setTpl(true)} disabled={!canWrite}>Use template</button>
         </div>
       </div>
@@ -95,7 +105,17 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
           {live.length === 0 && <p className="empty-inline">No steps yet. Name the first one above, or import a guide.</p>}
           {sections.map((sec) => (
             <div key={sec.id ?? "none"} onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(`end:${sec.id}`); } }} onDrop={(e) => { e.preventDefault(); drop(sec.id, null); }}>
-              {sec.name && <div className="v2-group">{sec.name}</div>}
+              {sec.name && <div className="v2-group">{sec.name}{sec.id && PHASE_LABEL[states.get(sec.id)?.state ?? "empty"] ? <span className="hint"> · {PHASE_LABEL[states.get(sec.id)!.state]}</span> : null}</div>}
+              {sec.id && (() => {
+                const g = phaseOf(sec.id)!; const waiting = states.get(sec.id)?.waitingOn ?? [];
+                return (
+                  <>
+                    {g.dependsOn.length > 0 && <p className="hint">Waits on: {g.dependsOn.map((d) => `${phaseOf(d)?.name ?? "a removed phase"}${waiting.includes(d) ? " (not finished)" : " (finished)"}`).join(", ")}</p>}
+                    {g.criteria && <p className="hint prewrap">Finished when: {g.criteria}</p>}
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPhaseOpen(g.id)} aria-label={`Criteria and dependencies of ${g.name}`}>Criteria &amp; dependencies</button>
+                  </>
+                );
+              })()}
               <ul className="v2-outline">
                 {sec.steps.filter(match).map((s, i, arr) => {
                   const r = build.results[s.id];
@@ -147,6 +167,7 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
                 <button type="button" className="btn btn-sm" disabled={!canWrite || act.pending} onClick={() => act.run(() => setStepArchived(selected.id, true), () => { say({ msg: `Archived “${selected.title}”.`, undo: () => act.run(() => setStepArchived(selected.id, false), () => { setToast(null); select(selected.id); refresh(); }) }); select(null); refresh(); })}>Archive</button>
                 <Link className="btn btn-sm" href={`/v2/projects/${build.project.id}/workshop?step=${selected.id}`}>Open in Workshop Mode</Link>
               </div>
+              {selected.moduleId && build.modules.find((m) => m.id === selected.moduleId) ? <p className="hint">Module: <span className="chip">{build.modules.find((m) => m.id === selected.moduleId)!.name}</span></p> : null}
               <StepEditor key={`${selected.id}:${selected.revision}`} step={selected} steps={build.steps} groups={build.groups} resources={build.resources} assets={assets} history={history} projectId={build.project.id} canWrite={canWrite} onSaved={refresh} />
             </div>
           ) : (
@@ -155,6 +176,9 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
         </div>
       </div>
       {toast && <div className="v2-toast" role="status">{toast.msg}{toast.undo && <button type="button" onClick={() => { toast.undo?.(); }}>Undo</button>}</div>}
+      <Modal open={phaseOpen !== null} onClose={() => setPhaseOpen(null)} title={phaseOpen ? `${phaseOf(phaseOpen)?.name ?? "Phase"}: criteria and dependencies` : ""} wide>
+        {phaseOpen && phaseOf(phaseOpen) ? <PhaseSettings key={phaseOpen} projectId={build.project.id} phaseId={phaseOpen} criteria={phaseOf(phaseOpen)!.criteria} dependsOn={phaseOf(phaseOpen)!.dependsOn} phases={build.groups.map((g) => ({ id: g.id, name: g.name }))} onSaved={() => { setPhaseOpen(null); refresh(); }} /> : null}
+      </Modal>
       <Modal open={tpl} onClose={() => setTpl(false)} title="Use a template">
         <TemplateList projectId={build.project.id} onDone={(id) => { setTpl(false); if (id) select(id); refresh(); }} />
       </Modal>

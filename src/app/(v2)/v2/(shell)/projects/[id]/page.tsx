@@ -1,8 +1,12 @@
 import Link from "next/link";
+import DeleteProjectButton from "@/components/DeleteProjectButton";
+import DetailsForm from "@/components/elec/DetailsForm";
 import AiProjectToggle from "@/components/v2/AiProjectToggle";
 import FeatureToggles from "@/components/v2/FeatureToggles";
 import { aiFlag } from "@/lib/ai/providers";
+import { DEV_STATUS_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform } from "@/lib/elec-project";
 import { loadStatus } from "@/lib/server/ai-data";
+import { loadElecDetails } from "@/lib/server/elec-data";
 import { Meter } from "@/components/project/ui";
 import { UUID, isSetup, loadBuild, progressOf, resumeStep, writeState } from "@/lib/server/v2-data";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +23,8 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const next = resumeStep(b);
   const finished = total > 0 && !next;
   const issues = Object.values(b.notes).reduce((n, x) => n + x.issues, 0);
+  const det = await loadElecDetails(await createClient(), id);
+  const d = det.error === null ? det.details : null;
   const ai = aiFlag() ? await loadStatus(await createClient(), id).catch(() => null) : null;
   const review = b.steps.filter((s) => { const r = b.results[s.id]; return r && r.status === "done" && r.source === "v2" && r.stepRevision < s.revision; }).length;
   return (
@@ -42,8 +48,16 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         <Link className="card stack" href={`/v2/projects/${id}/files`} style={{ textDecoration: "none", color: "inherit" }}><strong>Files</strong><span className="hint">Plans, drawings and photos.</span></Link>
         <Link className="card stack" href={`/projects/${id}`} style={{ textDecoration: "none", color: "inherit" }}><strong>Classic view</strong><span className="hint">Open this project in classic BuildLab.</span></Link>
       </div>
+      {d && (
+        <section className="card stack" aria-labelledby="det">
+          <h2 id="det">Details</h2>
+          <p className="hint">{d.code} · {DEV_STATUS_LABEL[d.dev_status as DevStatus]}</p>
+          <DetailsForm projectId={id} hideTabs initial={{ platform: d.platform as Platform, firmware: d.firmware as Firmware, difficulty: d.difficulty as Difficulty, dev_status: d.dev_status as DevStatus, category: d.category ?? "", microcontroller: d.microcontroller ?? "", power_requirements: d.power_requirements ?? "", objective: d.objective ?? "", enabled_tabs: d.enabled_tabs as never }} />
+        </section>
+      )}
       <section className="card stack" aria-labelledby="ws"><h2 id="ws">Workspaces</h2><FeatureToggles projectId={id} presets={b.project.presets} features={b.project.features} canWrite={writeState().allowed} /></section>
       {ai && ai.state === "ready" && <section className="card stack" aria-labelledby="aip"><h2 id="aip">Build Assistant</h2><AiProjectToggle projectId={id} enabled={ai.projectEnabled} canWrite={writeState().allowed} /></section>}
+      <section className="card stack" aria-labelledby="proj"><h2 id="proj">Project</h2><p className="hint">Deleting removes the project from your lists. You are asked to confirm twice.</p><div><DeleteProjectButton id={id} name={b.project.name} redirectTo="/v2/projects" /></div></section>
     </div>
   );
 }

@@ -210,6 +210,9 @@ export async function duplicateStepV2(stepId: string): Promise<ActionResult<{ id
   try { key = keyAt(keys.map((k) => k.sort_key), i + 1); } catch (x) { return fail((x as Error).message); }
   const r = await supabase.rpc("v2_duplicate_step", { p_step: stepId, p_sort_key: key });
   if (r.error || !r.data) return rpcFail(r.error);
+  // The copy keeps the original's module link (the database function does not copy it). Best effort: the column is absent before migration 0010.
+  const mod = await supabase.from("build_steps").select("module_id").eq("id", stepId).maybeSingle();
+  if (!mod.error && mod.data?.module_id) await supabase.from("build_steps").update({ module_id: mod.data.module_id }).eq("id", r.data as string);
   refresh(s.project_id);
   return { ok: true, data: { id: r.data as string } };
 }

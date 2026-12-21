@@ -14,7 +14,7 @@ const missing = (e: { code?: string; message?: string } | null) => Boolean(e && 
 
 function refresh(projectId?: string) {
   revalidatePath("/electronics/projects");
-  revalidatePath("/v2/projects/[id]/components", "layout"); // the same parts list is the Components tab in 2.0
+  revalidatePath("/v2/projects/[id]", "layout"); // the same parts, experiments, criteria and details are in the 2.0 tabs
   revalidatePath("/projects");
   revalidatePath("/");
   if (projectId) { revalidatePath(`/electronics/projects/${projectId}`); revalidatePath(`/projects/${projectId}`); }

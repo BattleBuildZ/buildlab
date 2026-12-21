@@ -1,4 +1,5 @@
 import type { NeedRow, Option } from "@/components/elec/ComponentsTab";
+import type { Criterion } from "@/components/elec/CriteriaList";
 import type { Experiment } from "@/components/elec/ExperimentCard";
 import type { BoardRow, Row as GpioRow, TestRow } from "@/lib/gpio/rows";
 import type { Step } from "@/lib/elec-project";
@@ -23,6 +24,19 @@ export async function loadElecLookups(supabase: Db, id: string): Promise<{ error
     .sort((a, b) => a.name.localeCompare(b.name));
   const options: Option[] = (inv.data ?? []).map((c) => ({ id: c.id as string, name: c.name as string, partNumber: (c.part_number as string | null) ?? null }));
   return { error: null, experiments, need, options };
+}
+
+// The electronics details of a project (null when it is not an electronics project), and its completion criteria.
+export type ElecDetailsRow = { code: string; platform: string; firmware: string; difficulty: string; category: string | null; dev_status: string; microcontroller: string | null; power_requirements: string | null; objective: string | null; enabled_tabs: string[]; template: string | null };
+export async function loadElecDetails(supabase: Db, id: string): Promise<{ error: string } | { error: null; details: ElecDetailsRow | null }> {
+  const r = await supabase.from("electronics_projects").select("code,platform,firmware,difficulty,category,dev_status,microcontroller,power_requirements,objective,enabled_tabs,template").eq("project_id", id).maybeSingle();
+  if (r.error) return { error: r.error.message };
+  return { error: null, details: (r.data as unknown as ElecDetailsRow | null) ?? null };
+}
+export async function loadCriteria(supabase: Db, id: string): Promise<{ error: string } | { error: null; criteria: Criterion[] }> {
+  const r = await supabase.from("project_criteria").select("id,text,met,sort_order").eq("project_id", id).order("sort_order").order("created_at");
+  if (r.error) return { error: r.error.message };
+  return { error: null, criteria: (r.data ?? []) as unknown as Criterion[] };
 }
 
 // GPIO data. Read tolerantly: before migration 0008 the tables do not exist, so `missing` is true and the rest keeps working.

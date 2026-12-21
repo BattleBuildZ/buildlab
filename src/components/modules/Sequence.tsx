@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { setStepDone } from "@/app/(app)/projects/[id]/actions";
-import { addPhaseDep, removePhaseDep, savePhaseCriteria } from "@/app/(app)/projects/[id]/modules/actions";
 import { phaseStates, type PhaseState } from "@/lib/modules/phases";
 import Modal from "../Modal";
 import { ErrorLine, Meter, useRun } from "../project/ui";
 import type { ModuleRef } from "./Hardware";
+import PhaseSettings from "./PhaseSettings";
 
 export type SeqStep = { id: string; title: string; instructions: string | null; done: boolean; moduleId: string | null };
 export type SeqPhase = { id: string; name: string; criteria: string | null; steps: SeqStep[]; dependsOn: string[] };
@@ -43,10 +43,7 @@ export default function Sequence({ projectId, phases, modules }: { projectId: st
 
 function PhaseCard({ projectId, phase, n, state, waitingOn, phases, modules, label }: { projectId: string; phase: SeqPhase; n: number; state: PhaseState; waitingOn: string[]; phases: SeqPhase[]; modules: ModuleRef[]; label: (id: string) => string }) {
   const [editing, setEditing] = useState(false);
-  const crit = useRun();
-  const dep = useRun();
   const done = phase.steps.filter((s) => s.done).length;
-  const candidates = phases.filter((o) => o.id !== phase.id && !phase.dependsOn.includes(o.id));
   return (
     <section className="card section" aria-labelledby={`ph-${phase.id}`} data-state={state}>
       <div className="section-head">
@@ -61,22 +58,7 @@ function PhaseCard({ projectId, phase, n, state, waitingOn, phases, modules, lab
       <p><span className="hint">Counts as finished when: </span><span className="prewrap">{phase.criteria || "not written yet"}</span></p>
       {phase.steps.length ? <ul className="checklist">{phase.steps.map((s) => <Step key={s.id} projectId={projectId} step={s} modules={modules} />)}</ul> : <p className="empty-inline">No steps in this phase.</p>}
       <Modal open={editing} onClose={() => setEditing(false)} title={`${n}. ${phase.name}`} wide>
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); crit.run(() => savePhaseCriteria(projectId, phase.id, String(new FormData(e.currentTarget).get("criteria") ?? "")), () => setEditing(false)); }}>
-          <div className="field"><label htmlFor={`pc-${phase.id}`}>This phase is finished when</label><textarea id={`pc-${phase.id}`} name="criteria" className="textarea" rows={5} maxLength={4000} defaultValue={phase.criteria ?? ""} /></div>
-          <ErrorLine error={crit.error} />
-          <div className="row" style={{ justifyContent: "flex-end" }}><button type="submit" className="btn btn-primary" disabled={crit.pending}>{crit.pending ? "Saving…" : "Save criteria"}</button></div>
-        </form>
-        <hr />
-        <h4>Waits on</h4>
-        {phase.dependsOn.length === 0 ? <p className="hint">Nothing yet.</p> : <ul className="stack" style={{ listStyle: "none", padding: 0 }}>{phase.dependsOn.map((d) => <li key={d} className="row" style={{ justifyContent: "space-between" }}><span>{label(d)}</span><button type="button" className="btn btn-ghost btn-sm" disabled={dep.pending} onClick={() => dep.run(() => removePhaseDep(projectId, phase.id, d))}>Remove</button></li>)}</ul>}
-        {candidates.length ? (
-          <form className="row" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("dep") ?? ""); if (v) dep.run(() => addPhaseDep(projectId, phase.id, v)); }}>
-            <select name="dep" className="select" aria-label="Phase to wait on" defaultValue=""><option value="" disabled>Choose a phase…</option>{candidates.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
-            <button type="submit" className="btn" disabled={dep.pending}>Add dependency</button>
-          </form>
-        ) : null}
-        <ErrorLine error={dep.error} />
-        <p className="hint">A waiting phase can still be worked on. It is only shown as waiting until what it depends on is finished. Loops are not allowed.</p>
+        <PhaseSettings projectId={projectId} phaseId={phase.id} criteria={phase.criteria} dependsOn={phase.dependsOn} phases={phases.map((o) => ({ id: o.id, name: o.name }))} onSaved={() => setEditing(false)} />
       </Modal>
     </section>
   );

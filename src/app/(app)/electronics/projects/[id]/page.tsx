@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ComponentsTab from "@/components/elec/ComponentsTab";
-import CriteriaList, { type Criterion } from "@/components/elec/CriteriaList";
+import CriteriaList from "@/components/elec/CriteriaList";
 import DetailsForm from "@/components/elec/DetailsForm";
 import ExperimentCard from "@/components/elec/ExperimentCard";
 import NewExperiment from "@/components/elec/NewExperiment";
 import GpioTab from "@/components/gpio/GpioTab";
 import { DEV_STATUS_LABEL, DIFFICULTY_LABEL, FIRMWARE_LABEL, PLATFORM_LABEL, progress, TABS, TAB_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform, type Tab } from "@/lib/elec-project";
-import { loadElecLookups, loadGpioBase } from "@/lib/server/elec-data";
+import { loadCriteria, loadElecLookups, loadGpioBase } from "@/lib/server/elec-data";
 import { createClient } from "@/lib/supabase/server";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,13 +36,13 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
 
   const [look, cr] = await Promise.all([
     loadElecLookups(supabase, id),
-    supabase.from("project_criteria").select("id,text,met,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
+    loadCriteria(supabase, id),
   ]);
-  const failed = look.error ?? cr.error?.message ?? null;
+  const failed = look.error ?? cr.error;
   if (look.error !== null || failed) return <div className="error" role="alert">Could not load this project: {failed}</div>;
 
   const { experiments, need, options } = look;
-  const criteria = (cr.data ?? []) as unknown as Criterion[];
+  const criteria = cr.error === null ? cr.criteria : [];
 
   const enabled = TABS.filter((t) => (d.enabled_tabs as Tab[]).includes(t));
   const shown = enabled.length ? enabled : [...TABS];
