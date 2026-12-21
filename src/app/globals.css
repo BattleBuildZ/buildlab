@@ -1,48 +1,53 @@
 /* BuildLab design tokens. Light is the base palette; dark follows the OS unless the user overrides it. */
 :root {
-  --ground: #efece1;
-  --surface: #f9f7f0;
-  --surface-2: #f2efe4;
-  --border: #dcd7c6;
-  --border-soft: #e6e2d4;
-  --ink: #1d1c17;
-  --ink-soft: #5f5b4e;
-  --ink-faint: #8a8574;
-  --accent: #3e5c87;
-  --accent-ink: #f9f7f0;
-  --accent-tint: #dde5f0;
-  --done: #4f6e4e;
-  --done-tint: #dfe8dc;
-  --warn: #8f5a27;
-  --warn-tint: #f2e4d3;
+  --ground: #fafaf7;
+  --surface: #ffffff;
+  --surface-2: #f3f5f1;
+  --border: #dfe3dd;
+  --border-soft: #eaede9;
+  --ink: #202e2b;
+  --ink-soft: #566761;
+  --ink-faint: #667570;
+  --accent: #12664f;
+  --accent-ink: #ffffff;
+  --accent-tint: #e4f3eb;
+  --accent-line: #137456;
+  --banner: #dff3e9;
+  --selected: #effaf4;
+  --done: #18795d;
+  --done-tint: #dff3e9;
+  --warn: #87510b;
+  --warn-tint: #ffedc9;
   --danger: #a34a3e;
-  --danger-tint: #f4e1dd;
+  --danger-tint: #f9e6e2;
   --fab-wood: #8f5a27;
   --fab-metal: #55627a;
   --fab-3d: #3e5c87;
-  --fab-elec: #4f6e4e;
-  --radius: 12px;
-  --focus: 2px solid var(--accent);
+  --fab-elec: #18795d;
+  --radius: 16px;
+  --focus: 2px solid #12664f;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ground: #18170f; --surface: #211f17; --surface-2: #28251b; --border: #3c382a; --border-soft: #2f2c21;
-    --ink: #efeade; --ink-soft: #b3ac9a; --ink-faint: #8a8372;
-    --accent: #8fabd4; --accent-ink: #18170f; --accent-tint: #28324a;
-    --done: #8bab88; --done-tint: #263323; --warn: #cc9a5f; --warn-tint: #3a2f1c;
-    --danger: #d98a7c; --danger-tint: #3b2420;
-    --fab-wood: #cc9a5f; --fab-metal: #a7b0bf; --fab-3d: #8fabd4; --fab-elec: #8bab88;
+    --ground: #101714; --surface: #18211e; --surface-2: #1f2b27; --border: #34433e; --border-soft: #27332f;
+    --ink: #e8efec; --ink-soft: #b3c1bb; --ink-faint: #8fa09a;
+    --accent: #5fc9a3; --accent-ink: #0c1512; --accent-tint: #1f3a31; --accent-line: #5fc9a3; --banner: #1c3a30; --selected: #1b3128;
+    --done: #7fd0ae; --done-tint: #1d3a30; --warn: #e0b36a; --warn-tint: #3a2f1c;
+    --danger: #e59a8c; --danger-tint: #3b2420;
+    --fab-wood: #cc9a5f; --fab-metal: #a7b0bf; --fab-3d: #8fabd4; --fab-elec: #7fd0ae;
+    --focus: 2px solid #5fc9a3;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --ground: #18170f; --surface: #211f17; --surface-2: #28251b; --border: #3c382a; --border-soft: #2f2c21;
-  --ink: #efeade; --ink-soft: #b3ac9a; --ink-faint: #8a8372;
-  --accent: #8fabd4; --accent-ink: #18170f; --accent-tint: #28324a;
-  --done: #8bab88; --done-tint: #263323; --warn: #cc9a5f; --warn-tint: #3a2f1c;
-  --danger: #d98a7c; --danger-tint: #3b2420;
-  --fab-wood: #cc9a5f; --fab-metal: #a7b0bf; --fab-3d: #8fabd4; --fab-elec: #8bab88;
+  --ground: #101714; --surface: #18211e; --surface-2: #1f2b27; --border: #34433e; --border-soft: #27332f;
+  --ink: #e8efec; --ink-soft: #b3c1bb; --ink-faint: #8fa09a;
+  --accent: #5fc9a3; --accent-ink: #0c1512; --accent-tint: #1f3a31; --accent-line: #5fc9a3; --banner: #1c3a30; --selected: #1b3128;
+  --done: #7fd0ae; --done-tint: #1d3a30; --warn: #e0b36a; --warn-tint: #3a2f1c;
+  --danger: #e59a8c; --danger-tint: #3b2420;
+  --fab-wood: #cc9a5f; --fab-metal: #a7b0bf; --fab-3d: #8fabd4; --fab-elec: #7fd0ae;
+  --focus: 2px solid #5fc9a3;
   color-scheme: dark;
 }
 
@@ -51,8 +56,8 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--ground);
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 15px;
+  font-family: "Avenir Next", Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -396,3 +401,4 @@ dialog.dialog-wide { width: min(980px, 100%); }
   .sheet-table th, .sheet-table td { border-color: #666; }
   .sheet-table thead th { background: #eee !important; }
 }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
