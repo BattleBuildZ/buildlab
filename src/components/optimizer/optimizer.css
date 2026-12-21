@@ -45,4 +45,4 @@
   .ob-part { background: #ddd !important; color: #000 !important; }
 }
 /* a checkbox row inside a column must not stretch to fill the column */
-.ob-card .check-main, .stack > .check-main { flex: none; }
+.ob-card .check-main, .stack > .check-main { flex: none; max-width: 100%; }

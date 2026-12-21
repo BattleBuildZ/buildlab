@@ -33,7 +33,8 @@ async function sha(bytes: Uint8Array) {
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-export default function DesignOutputs({ ed, designId, designName, projects, initialProjectId }: { ed: DesignEditor; designId: string; designName: string; projects: { id: string; name: string }[]; initialProjectId: string | null }) {
+// projectBase / instructionsPath let the 2.0 Design tab reuse this dialog with its own project addresses (classic defaults).
+export default function DesignOutputs({ ed, designId, designName, projects, initialProjectId, projectBase = "/projects", instructionsPath = "instructions" }: { ed: DesignEditor; designId: string; designName: string; projects: { id: string; name: string }[]; initialProjectId: string | null; projectBase?: string; instructionsPath?: string }) {
   const router = useRouter();
   const [projectId, setProjectId] = useState<string | null>(initialProjectId);
   const [pick, setPick] = useState<string>(initialProjectId ?? "");
@@ -155,7 +156,7 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
         </div>
       </fieldset>
 
-      <CutListPart ed={ed} designId={designId} designName={designName} projectId={projectId} onNote={(n, e) => { setNote(n); setError(e); }} />
+      <CutListPart ed={ed} designId={designId} designName={designName} projectId={projectId} projectBase={projectBase} instructionsPath={instructionsPath} onNote={(n, e) => { setNote(n); setError(e); }} />
 
       {error ? <p className="error" role="alert" style={{ margin: 0 }}>{error}</p> : null}
       {note ? <p className="ws-in" role="status" style={{ margin: 0 }}>{note}</p> : null}
@@ -175,7 +176,7 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
         </label>
         <div className="ws-actions" style={{ margin: 0 }}>
           <button type="button" className="ws-btn ws-btn-sm" disabled={pick === (projectId ?? "")} onClick={() => void attach(pick || null)}>{pick ? "Attach" : "Detach"}</button>
-          {project ? <Link className="ws-btn ws-btn-sm" href={`/projects/${project.id}`}>Open {project.name}</Link> : null}
+          {project ? <Link className="ws-btn ws-btn-sm" href={`${projectBase}/${project.id}`}>Open {project.name}</Link> : null}
         </div>
         {projects.length === 0 ? <p className="ws-in" style={{ margin: 0 }}>You have no projects yet. Create one from Projects, then attach it here.</p> : null}
       </fieldset>
@@ -196,14 +197,14 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
         {!projectId ? <p className="ws-in" style={{ margin: 0 }}>Attach a project first.</p> : saving ? <p className="ws-in" style={{ margin: 0 }}>Waiting for the design to finish saving…</p> : null}
       </fieldset>
 
-      <SendDialog open={open} onClose={() => setOpen(false)} ed={ed} designId={designId} projectId={projectId} projectName={project?.name ?? ""} trisFor={trisFor} />
+      <SendDialog open={open} onClose={() => setOpen(false)} ed={ed} designId={designId} projectId={projectId} projectName={project?.name ?? ""} projectBase={projectBase} trisFor={trisFor} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ wood cut list */
 
-function CutListPart({ ed, designId, designName, projectId, onNote }: { ed: DesignEditor; designId: string; designName: string; projectId: string | null; onNote: (note: string | null, error: string | null) => void }) {
+function CutListPart({ ed, designId, designName, projectId, projectBase, instructionsPath, onNote }: { ed: DesignEditor; designId: string; designName: string; projectId: string | null; projectBase: string; instructionsPath: string; onNote: (note: string | null, error: string | null) => void }) {
   const { rows, problems } = cutRows(ed.doc, ed.evals);
   const ready = ed.engine === "ready" && ed.current;
   const [busy, setBusy] = useState(false);
@@ -234,7 +235,7 @@ function CutListPart({ ed, designId, designName, projectId, onNote }: { ed: Desi
         <button type="button" className="ws-btn ws-btn-sm" disabled={rows.length === 0} onClick={() => { download(`${safe(designName)}-cut-list.csv`, cutCsv(rows), "text/csv"); onNote("Cut list exported. It has separate millimetre and inch columns, and sizes are along each part's own axes.", null); }}>Export cut list (CSV)</button>
         <button type="button" className="ws-btn ws-btn-primary ws-btn-sm" disabled={!projectId || !saved || busy || (rows.length === 0 && problems.length === 0)} onClick={() => void sendToProject()}>{busy ? "Sending…" : "Update the project cut list"}</button>
         {projectId ? <Link className="ws-btn ws-btn-sm" href={`/projects/${projectId}/cut-sheet`}>Open the project cut sheet</Link> : null}
-        {projectId ? <Link className="ws-btn ws-btn-sm" href={`/projects/${projectId}/instructions`}>Build instructions</Link> : null}
+        {projectId ? <Link className="ws-btn ws-btn-sm" href={`${projectBase}/${projectId}/${instructionsPath}`}>Build instructions</Link> : null}
       </div>
     </fieldset>
   );
@@ -245,16 +246,16 @@ function CutListPart({ ed, designId, designName, projectId, onNote }: { ed: Desi
 type Row = { body: Body; hash: string; bytes: Uint8Array; status: "add" | "file" | "same" };
 type TrisFor = (b: Body) => { ok: true; tris: Float32Array } | { ok: false; why: string };
 
-function SendDialog({ open, onClose, ed, designId, projectId, projectName, trisFor }: { open: boolean; onClose: () => void; ed: DesignEditor; designId: string; projectId: string | null; projectName: string; trisFor: TrisFor }) {
+function SendDialog({ open, onClose, ed, designId, projectId, projectName, trisFor, projectBase }: { projectBase: string; open: boolean; onClose: () => void; ed: DesignEditor; designId: string; projectId: string | null; projectName: string; trisFor: TrisFor }) {
   const [busy, setBusy] = useState(false);
   return (
     <Modal open={open} onClose={() => { if (!busy) onClose(); }} title="Send printed parts to the Print Checklist" wide>
-      {projectId ? <SendBody ed={ed} designId={designId} projectId={projectId} projectName={projectName} trisFor={trisFor} onBusy={setBusy} onClose={onClose} /> : null}
+      {projectId ? <SendBody ed={ed} designId={designId} projectId={projectId} projectName={projectName} projectBase={projectBase} trisFor={trisFor} onBusy={setBusy} onClose={onClose} /> : null}
     </Modal>
   );
 }
 
-function SendBody({ ed, designId, projectId, projectName, trisFor, onBusy, onClose }: { ed: DesignEditor; designId: string; projectId: string; projectName: string; trisFor: TrisFor; onBusy: (b: boolean) => void; onClose: () => void }) {
+function SendBody({ ed, designId, projectId, projectName, projectBase, trisFor, onBusy, onClose }: { projectBase: string; ed: DesignEditor; designId: string; projectId: string; projectName: string; trisFor: TrisFor; onBusy: (b: boolean) => void; onClose: () => void }) {
   const router = useRouter();
   const [data, setData] = useState<DesignPartsPreview | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -349,7 +350,7 @@ function SendBody({ ed, designId, projectId, projectName, trisFor, onBusy, onClo
       {busy ? <p role="status">{busy}</p> : null}
       <div className="row ws-dialog-actions">
         <button type="button" className="btn" onClick={onClose} disabled={Boolean(busy)}>{done ? "Close" : "Cancel"}</button>
-        {done ? <Link className="btn btn-primary" href={`/projects/${projectId}`}>Open the project</Link> : (
+        {done ? <Link className="btn btn-primary" href={`${projectBase}/${projectId}`}>Open the project</Link> : (
           <button type="button" className="btn btn-primary" disabled={!rows || Boolean(busy) || nothing || problems.length > 0} onClick={() => void send()}>{busy ? "Working…" : nothing && rows ? "Nothing to send" : "Send to Print Checklist"}</button>
         )}
       </div>

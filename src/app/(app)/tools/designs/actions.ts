@@ -19,6 +19,7 @@ const CONFLICT = "Another update was running at the same time. Nothing was lost;
 
 function refresh(designId?: string) {
   revalidatePath("/tools/designs");
+  revalidatePath("/v2/projects/[id]", "layout"); // the 2.0 Design tab shows the same rows
   if (designId) revalidatePath(`/tools/designs/${designId}`);
 }
 
@@ -104,7 +105,7 @@ export async function attachDesign(designId: string, projectId: string | null): 
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || (data![0].project_id ?? null) !== projectId) return fail("The design was not attached.");
   refresh(designId);
-  if (projectId) revalidatePath(`/projects/${projectId}`);
+  if (projectId) { revalidatePath(`/projects/${projectId}`); revalidatePath("/v2/projects/[id]", "layout"); }
   return { ok: true, data: { projectId } };
 }
 
@@ -288,6 +289,7 @@ async function sendInner(supabase: Supa, designId: string, expectedRevision: num
   await removeObjects(supabase, stray.flatMap((s) => [s.storage_path, s.display_path]));
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", design.projectId);
   revalidatePath(`/projects/${design.projectId}`);
+  revalidatePath("/v2/projects/[id]", "layout");
   revalidatePath("/projects");
   revalidatePath("/");
   return { ok: true, data: { added, changed, files, flagged } };
@@ -412,6 +414,7 @@ export async function sendDesignCutList(designId: string, expectedRevision: numb
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", projectId);
   revalidatePath(`/projects/${projectId}`);
   revalidatePath(`/projects/${projectId}/cut-sheet`);
+  revalidatePath("/v2/projects/[id]", "layout");
   revalidatePath("/projects");
   revalidatePath("/");
   return { ok: true, data: { added, changed, kept, flagged } };

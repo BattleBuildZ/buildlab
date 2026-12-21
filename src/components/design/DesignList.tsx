@@ -10,7 +10,8 @@ export type DesignListItem = { id: string; name: string; project: string | null;
 const NET = "Could not reach the server. Nothing was changed. Check your connection and try again.";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export default function DesignList({ items }: { items: DesignListItem[] }) {
+// openBase / projectBase let the 2.0 Design tab reuse this list with its own addresses; the defaults are classic BuildLab.
+export default function DesignList({ items, openBase = "/tools/designs", projectBase = "/projects" }: { items: DesignListItem[]; openBase?: string; projectBase?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export default function DesignList({ items }: { items: DesignListItem[] }) {
     try {
       const r = await fn();
       if (!r.ok) { setError(r.error ?? "That did not work."); return false; }
-      if (openNew && r.data) router.push(`/tools/designs/${r.data.id}`); else router.refresh();
+      if (openNew && r.data) router.push(`${openBase}/${r.data.id}`); else router.refresh();
       return true;
     } catch { setError(NET); return false; } finally { setBusy(null); }
   }
@@ -43,11 +44,11 @@ export default function DesignList({ items }: { items: DesignListItem[] }) {
           {items.map((d) => (
             <li key={d.id} className="dl-row">
               <div style={{ minWidth: 0 }}>
-                <Link className="dl-name" href={`/tools/designs/${d.id}`}>{d.name}</Link>
-                <div className="dl-meta">Edited {when(d.updated)}{d.project ? <> · attached to <Link href={`/projects/${d.projectId}`}>{d.project}</Link></> : " · not attached to a project"}</div>
+                <Link className="dl-name" href={`${openBase}/${d.id}`}>{d.name}</Link>
+                <div className="dl-meta">Edited {when(d.updated)}{d.project ? <> · attached to <Link href={`${projectBase}/${d.projectId}`}>{d.project}</Link></> : " · not attached to a project"}</div>
               </div>
               <div className="row">
-                <Link className="btn btn-sm" href={`/tools/designs/${d.id}`}>Open</Link>
+                <Link className="btn btn-sm" href={`${openBase}/${d.id}`}>Open</Link>
                 <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void run(`dup-${d.id}`, () => duplicateDesign(d.id))}>{busy === `dup-${d.id}` ? "Copying…" : "Copy"}</button>
                 <button type="button" className="btn btn-sm btn-danger" disabled={busy !== null} onClick={() => setConfirm(d)}>Delete</button>
               </div>

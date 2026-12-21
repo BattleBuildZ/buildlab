@@ -16,8 +16,11 @@ import type { HardwareView, PurchaseView, RunView } from "./types";
 
 type Tab = "plan" | "stock" | "runs" | "buy" | "cut";
 
-export default function OptimizerClient(props: { project: { id: string; name: string }; parts: PartIn[]; stock: StockFull[]; settings: Settings; runs: RunView[]; purchases: PurchaseView[]; hardware: HardwareView[] }) {
+// backHref / cutListHref let the 2.0 Design tab reuse the optimizer with its own addresses; the defaults are classic BuildLab.
+export default function OptimizerClient(props: { backHref?: string; cutListHref?: string; project: { id: string; name: string }; parts: PartIn[]; stock: StockFull[]; settings: Settings; runs: RunView[]; purchases: PurchaseView[]; hardware: HardwareView[] }) {
   const { project, parts, stock, settings, runs, purchases, hardware } = props;
+  const backHref = props.backHref ?? `/projects/${project.id}`;
+  const cutListHref = props.cutListHref ?? `/projects/${project.id}#cut-list`;
   const [tab, setTab] = useState<Tab>(stock.length === 0 ? "stock" : "plan");
   const [viewing, setViewing] = useState<RunView | null>(null);
   const stockIn = useMemo(() => stock.map((r) => stockFromRow(r as unknown as StockRow)), [stock]);
@@ -30,13 +33,13 @@ export default function OptimizerClient(props: { project: { id: string; name: st
   return (
     <div className="stack">
       <div className="no-print">
-        <p className="crumbs"><Link href={`/projects/${project.id}`}>← {project.name}</Link></p>
+        <p className="crumbs"><Link href={backHref}>← {project.name}</Link></p>
         <header className="page-head"><div><h1>Cut list optimizer</h1><p className="hint">Plans which stock to buy and where to cut every part, with saw kerf, prices and what you already own. Sizes are shown in mm and in.</p></div></header>
         <div className="ob-tabs" role="tablist" aria-label="Optimizer sections">
           {tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
         </div>
       </div>
-      {tab === "plan" && <PlanPanel projectId={project.id} parts={parts} stock={stockIn} settings={settings} hasApproved={Boolean(approved)} onSaved={() => setTab("runs")} />}
+      {tab === "plan" && <PlanPanel projectId={project.id} cutListHref={cutListHref} parts={parts} stock={stockIn} settings={settings} hasApproved={Boolean(approved)} onSaved={() => setTab("runs")} />}
       {tab === "stock" && <StockPanel projectId={project.id} stock={stock} materials={materials} />}
       {tab === "runs" && (
         <>

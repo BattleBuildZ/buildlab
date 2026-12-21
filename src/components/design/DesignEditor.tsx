@@ -26,7 +26,7 @@ function useWide() {
   );
 }
 
-export default function DesignEditor({ designId, initialName, initialDoc, initialRevision, projects, initialProjectId, setupHint }: { designId: string; initialName: string; initialDoc: DesignDoc; initialRevision: number; projects: { id: string; name: string }[]; initialProjectId: string | null; setupHint?: string }) {
+export default function DesignEditor({ designId, initialName, initialDoc, initialRevision, projects, initialProjectId, setupHint, backHref = "/tools/designs", backLabel = "3D Designs", projectBase = "/projects" }: { backLabel?: string; designId: string; initialName: string; initialDoc: DesignDoc; initialRevision: number; projects: { id: string; name: string }[]; initialProjectId: string | null; setupHint?: string; backHref?: string; projectBase?: string }) {
   const ed = useDesignEditor({ designId, initialName, initialDoc, initialRevision });
   const wide = useWide();
   const [items, setItems] = useState<Drawer>(null);
@@ -63,7 +63,7 @@ export default function DesignEditor({ designId, initialName, initialDoc, initia
   return (
     <div className="ws dx" onKeyDown={onKeyDown}>
       <header className="dx-head">
-        <Link className="dx-back" href="/tools/designs"><IconBack />3D Designs</Link>
+        <Link className="dx-back" href={backHref}><IconBack />{backLabel}</Link>
         <div className="dx-name">
           <label className="ws-sr" htmlFor="design-name">Design name</label>
           <input
@@ -117,7 +117,7 @@ export default function DesignEditor({ designId, initialName, initialDoc, initia
       <BottomBar ed={ed} sketching={sketching} />
 
       <Modal open={make} onClose={() => setMake(false)} title="Make" wide>
-        {make ? <DesignOutputs ed={ed} designId={designId} designName={ed.name} projects={projects} initialProjectId={initialProjectId} /> : null}
+        {make ? <DesignOutputs ed={ed} designId={designId} designName={ed.name} projects={projects} initialProjectId={initialProjectId} projectBase={projectBase} instructionsPath={projectBase === "/projects" ? "instructions" : "build"} /> : null}
       </Modal>
     </div>
   );

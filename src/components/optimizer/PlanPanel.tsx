@@ -51,7 +51,7 @@ function readSettings(objective: Objective, kerf: Pair, trim: Pair, off: Pair, p
 }
 const same = (a: Settings, b: Settings) => a.objective === b.objective && a.kerfMm === b.kerfMm && a.endTrimMm === b.endTrimMm && a.minOffcutMm === b.minOffcutMm && a.preferOwned === b.preferOwned;
 
-export default function PlanPanel({ projectId, parts, stock, settings, hasApproved, onSaved }: { projectId: string; parts: PartIn[]; stock: StockIn[]; settings: Settings; hasApproved: boolean; onSaved: () => void }) {
+export default function PlanPanel({ projectId, cutListHref, parts, stock, settings, hasApproved, onSaved }: { projectId: string; cutListHref: string; parts: PartIn[]; stock: StockIn[]; settings: Settings; hasApproved: boolean; onSaved: () => void }) {
   const [objective, setObjective] = useState<Objective>(settings.objective);
   const [kerf, setKerf] = useState(toPair(settings.kerfMm));
   const [trim, setTrim] = useState(toPair(settings.endTrimMm));
@@ -126,7 +126,7 @@ export default function PlanPanel({ projectId, parts, stock, settings, hasApprov
           <span className="hint" aria-live="polite">{ready} of {check.length} ready to plan</span>
         </div>
         {check.length === 0 ? (
-          <p className="empty-inline">The cut list has no parts yet. <Link href={`/projects/${projectId}#cut-list`}>Add parts to the cut list</Link>, then come back.</p>
+          <p className="empty-inline">The cut list has no parts yet. <Link href={cutListHref}>Add parts to the cut list</Link>, then come back.</p>
         ) : (
           <ul className="checklist">
             {check.map(({ p, ok, why }) => (
