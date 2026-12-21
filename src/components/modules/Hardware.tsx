@@ -13,12 +13,12 @@ export type PartView = {
   id: string; name: string; imageUrl: string | null; manufacturer: string | null; model: string | null; productUrl: string | null; datasheetUrl: string | null; sharing: Sharing;
   qtyOwned: number; unitPrice: number | null; supplyVolts: number | null; logicVolts: number | null; currentA: number | null; peakA: number | null; specStatus: SpecStatus;
   specSource: string | null; compat: CompatStatus; compatNote: string | null; status: PartStatus; hold: boolean; notes: string | null; allocations: { moduleId: string; qty: number }[];
-  packSize: number | null; measuredFit: string | null; archived: boolean; archiveReason: string | null;
+  packSize: number | null; measuredFit: string | null; archived: boolean; archiveReason: string | null; inventoryComponentId?: string | null;
 };
 export const calc = (p: PartView): PartCalc => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations, archived: p.archived, hold: p.hold, packSize: p.packSize });
 const q = (n: number) => String(Number(n.toFixed(2)));
 
-function PartForm({ projectId, part, modules, defaultModule, onDone }: { projectId: string; part?: PartView; modules: ModuleRef[]; defaultModule?: string; onDone: () => void }) {
+export function PartForm({ projectId, part, modules, defaultModule, onDone }: { projectId: string; part?: PartView; modules: ModuleRef[]; defaultModule?: string; onDone: () => void }) {
   const { pending, error, run } = useRun();
   const have = new Map((part?.allocations ?? []).map((a) => [a.moduleId, a.qty]));
   return (
@@ -158,7 +158,7 @@ function PartCard({ projectId, part, modules }: { projectId: string; part: PartV
   );
 }
 
-function ArchivedRow({ projectId, part }: { projectId: string; part: PartView }) {
+export function ArchivedRow({ projectId, part }: { projectId: string; part: PartView }) {
   const { pending, error, run } = useRun();
   return (
     <li className="check-row">

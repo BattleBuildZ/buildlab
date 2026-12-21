@@ -21,7 +21,7 @@ export async function loadModules(supabase: Supa, projectId: string): Promise<Lo
 
 export async function loadParts(supabase: Supa, projectId: string): Promise<Loaded<PartView[]>> {
   // pack_size, measured_fit, archived_at and archive_reason are from migration 0011; before it the list loads without them.
-  const base = "id,name,image_url,manufacturer,model,product_url,datasheet_url,sharing,qty_owned,unit_price,supply_volts,logic_volts,current_a,peak_current_a,spec_status,spec_source,compat_status,compat_note,status,hold_purchase,notes";
+  const base = "id,name,image_url,manufacturer,model,product_url,datasheet_url,sharing,qty_owned,unit_price,supply_volts,logic_volts,current_a,peak_current_a,spec_status,spec_source,compat_status,compat_note,status,hold_purchase,notes,inventory_component_id";
   const q = (cols: string) => supabase.from("bom_parts").select(cols).eq("project_id", projectId).order("sort_order").order("created_at");
   const [p0, a] = await Promise.all([q(`${base},pack_size,measured_fit,archived_at,archive_reason`), supabase.from("bom_allocations").select("part_id,module_id,qty").eq("project_id", projectId)]);
   const p = p0.error && isMissing(p0.error) ? await q(base) : p0;
@@ -37,7 +37,7 @@ export async function loadParts(supabase: Supa, projectId: string): Promise<Load
       unitPrice: n(r.unit_price), supplyVolts: n(r.supply_volts), logicVolts: n(r.logic_volts), currentA: n(r.current_a), peakA: n(r.peak_current_a), specStatus: r.spec_status as PartView["specStatus"],
       specSource: (r.spec_source as string | null) ?? null, compat: r.compat_status as PartView["compat"], compatNote: (r.compat_note as string | null) ?? null, status: r.status as PartView["status"],
       hold: Boolean(r.hold_purchase), notes: (r.notes as string | null) ?? null, allocations: by.get(r.id as string) ?? [],
-      packSize: n(r.pack_size), measuredFit: (r.measured_fit as string | null) ?? null, archived: Boolean(r.archived_at), archiveReason: (r.archive_reason as string | null) ?? null,
+      packSize: n(r.pack_size), measuredFit: (r.measured_fit as string | null) ?? null, archived: Boolean(r.archived_at), archiveReason: (r.archive_reason as string | null) ?? null, inventoryComponentId: (r.inventory_component_id as string | null) ?? null,
     })),
   };
 }

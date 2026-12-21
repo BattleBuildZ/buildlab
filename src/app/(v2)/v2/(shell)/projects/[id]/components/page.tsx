@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import ComponentsTab from "@/components/elec/ComponentsTab";
 import HardwareSection from "@/components/project/HardwareSection";
 import { loadElecLookups, loadGpioBase } from "@/lib/server/elec-data";
-import { loadHardware } from "@/lib/server/hardware-data";
+import { loadUnifiedHardware } from "@/lib/server/hardware-data";
 import { UUID } from "@/lib/server/v2-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,11 +16,11 @@ export default async function Components({ params }: { params: Promise<{ id: str
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
   const [hw, settings, ep] = await Promise.all([
-    loadHardware(supabase, id),
+    loadUnifiedHardware(supabase, id),
     supabase.from("project_v2_settings").select("presets").eq("project_id", id).maybeSingle(),
     supabase.from("electronics_projects").select("project_id").eq("project_id", id).maybeSingle(),
   ]);
-  if (hw.error) return <div className="error" role="alert">Could not load the hardware list: {hw.error.message}</div>;
+  if (hw.error) return <div className="error" role="alert">Could not load the hardware list: {hw.error}</div>;
   const electronics = Boolean(ep.data) || ((settings.data?.presets ?? []) as string[]).includes("electronics");
 
   let parts = null;
@@ -41,7 +41,7 @@ export default async function Components({ params }: { params: Promise<{ id: str
   }
   return (
     <div className="stack">
-      <HardwareSection projectId={id} items={hw.data} />
+      <HardwareSection projectId={id} items={hw.items} parts={hw.parts} modules={hw.modules} />
       {parts}
     </div>
   );

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import OptimizerClient from "@/components/optimizer/OptimizerClient";
 import type { HardwareView, PurchaseView, RunView } from "@/components/optimizer/types";
+import { purchaseLines } from "@/lib/hardware/unified";
+import { loadUnifiedHardware } from "@/lib/server/hardware-data";
 import { inputHash } from "@/lib/optimizer/hash";
 import type { Plan } from "@/lib/optimizer/types";
 import { isMissing, loadProblem, SETUP } from "@/lib/server/optimizer-data";
@@ -25,18 +27,17 @@ export default async function OptimizerView({ id, backHref, cutListHref }: { id:
   const active = { ...loaded.problem, stock: loaded.problem.stock.filter((s) => s.active) };
   const hash = inputHash(active);
 
-  const [runsRes, hwRes] = await Promise.all([
+  const [runsRes, uni] = await Promise.all([
     supabase.from("cut_optimizer_runs").select("id,name,objective,input_hash,proof,status,progress,approved_at,created_at,result").eq("project_id", id).order("created_at", { ascending: false }).limit(30),
-    supabase.from("hardware_items").select("id,name,quantity_required,quantity_acquired,unit_price").eq("project_id", id).order("sort_order"),
+    loadUnifiedHardware(supabase, id),
   ]);
   if (runsRes.error && !isMissing(runsRes.error)) return <div className="error" role="alert">Could not load saved plans: {runsRes.error.message}</div>;
-  // Hardware prices exist only after migration 0009; without the column the list still loads, unpriced.
-  const hwRows = hwRes.error
-    ? ((await supabase.from("hardware_items").select("id,name,quantity_required,quantity_acquired").eq("project_id", id).order("sort_order")).data ?? [])
-    : (hwRes.data ?? []);
-  const hardware: HardwareView[] = (hwRows as { id: string; name: string; quantity_required: number | string | null; quantity_acquired: number | string | null; unit_price?: number | string | null }[]).map((h) => ({
-    id: h.id, name: h.name, required: Number(h.quantity_required ?? 0), acquired: Number(h.quantity_acquired ?? 0), unitPrice: h.unit_price === null || h.unit_price === undefined ? null : Number(h.unit_price),
-  }));
+  // The project's hardware lines and its Smart Workbench parts, counted once each (a close match is counted once), as in Components.
+  const num = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+  const hardware: HardwareView[] = purchaseLines(
+    uni.items.map((h) => ({ id: h.id, name: h.name, required: num(h.quantity_required), acquired: num(h.quantity_acquired), unitPrice: num(h.unit_price), productUrl: h.product_url, componentId: h.component_id ?? null })),
+    uni.parts.map((p) => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations, archived: p.archived, hold: p.hold, packSize: p.packSize, name: p.name, productUrl: p.productUrl, inventoryComponentId: p.inventoryComponentId ?? null })),
+  );
 
   const runs: RunView[] = (runsRes.data ?? []).map((r) => ({
     id: r.id as string, name: r.name as string, objective: r.objective as string, status: r.status as RunView["status"], proof: r.proof as string,

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrintButton from "@/components/project/PrintButton";
 import { fmtIn, fmtMm } from "@/lib/dimensions";
+import { findDuplicates } from "@/lib/hardware/unified";
+import { requiredQty } from "@/lib/modules/budget";
+import { loadUnifiedHardware } from "@/lib/server/hardware-data";
 import { loadCutSheet, loadProjectName } from "@/lib/server/print-data";
 import { createClient } from "@/lib/supabase/server";
 import type { V2Build } from "@/lib/v2/types";
@@ -18,13 +21,13 @@ export default async function InstructionsView({ id, backHref, backLabel, build 
   if (!project) notFound();
 
   const [hw, ph, st, pp, cut] = await Promise.all([
-    supabase.from("hardware_items").select("id,name,quantity_required,notes,is_ready").eq("project_id", id).order("sort_order").order("created_at"),
+    loadUnifiedHardware(supabase, id),
     supabase.from("build_phases").select("id,name,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
     supabase.from("build_steps").select("id,phase_id,title,instructions,completed_at,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
     supabase.from("print_parts").select("id,name,quantity,material,infill,supports,orientation,notes,completed_at").eq("project_id", id).order("sort_order").order("created_at"),
     loadCutSheet(supabase, id),
   ]);
-  const err = hw.error ?? ph.error ?? st.error ?? pp.error ?? (cut.ok ? null : { message: cut.error });
+  const err = (hw.error ? { message: hw.error } : null) ?? ph.error ?? st.error ?? pp.error ?? (cut.ok ? null : { message: cut.error });
   if (err) return <div className="error" role="alert">Could not load the instructions: {err.message}</div>;
 
   const phases = ph.data ?? [];
@@ -35,7 +38,12 @@ export default async function InstructionsView({ id, backHref, backLabel, build 
     { id: "none", name: "Other steps", steps: steps.filter((s) => !s.phase_id || !phases.some((p) => p.id === s.phase_id)) },
   ].filter((b) => b.steps.length);
   const cutRows = cut.ok ? cut.rows : [];
-  const hardware = hw.data ?? [];
+  // One hardware list: project lines plus Smart Workbench parts; a line that strongly matches a part is printed once (as the part).
+  const dups = findDuplicates(hw.items.map((h) => ({ id: h.id, name: h.name, required: h.quantity_required === null ? null : Number(h.quantity_required), acquired: null, unitPrice: null, productUrl: h.product_url, componentId: h.component_id ?? null })), hw.parts.map((p) => ({ id: p.id, sharing: p.sharing, unitPrice: p.unitPrice, owned: p.qtyOwned, allocations: p.allocations, archived: p.archived, hold: p.hold, packSize: p.packSize, name: p.name, productUrl: p.productUrl, inventoryComponentId: p.inventoryComponentId ?? null })));
+  const hardware = [
+    ...hw.items.filter((h) => !dups.get(h.id)?.strong).map((h) => ({ id: h.id, name: h.name, quantity_required: h.quantity_required as number | null, notes: h.notes, is_ready: h.is_ready })),
+    ...hw.parts.filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, quantity_required: requiredQty({ sharing: p.sharing, allocations: p.allocations }), notes: p.notes, is_ready: ["received", "installed", "tested"].includes(p.status) })),
+  ];
   const prints = pp.data ?? [];
 
   return (
