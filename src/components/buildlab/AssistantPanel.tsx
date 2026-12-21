@@ -14,6 +14,21 @@ const money = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
 const STATUS_LABEL: Record<PropRow["status"], string> = { draft: "Waiting for your review", applied: "Applied", rejected: "Rejected", undone: "Undone", stale: "Out of date" };
 const QUICK_STEP = ["Explain this step", "What do I need for this step?", "Rewrite this step more clearly", "Something went wrong here. Help me troubleshoot."];
 const QUICK_PROJECT = ["Where am I in this project?", "What parts am I still missing?", "Add steps to finish this project"];
+// Fills the question box with instructions for turning pasted text into something the Paste or import a guide page reads well.
+// The person pastes their text under the last line and sends it. Nothing is imported or changed by this button.
+const IMPORT_LABEL = "Format my text for import";
+const IMPORT_PROMPT = `Rewrite the text below as import-ready Markdown for BuildLab's "Paste or import a guide" page.
+- Use one # line for the project title, and later # lines for groups.
+- Make every ## line one step.
+- Use numbered lines (1. 2.) for actions.
+- Use "- [ ]" lines for anything to check or tick off, one per copy or item.
+- Start a line with "Warning:" for a warning, or "> Note:" for a note.
+- Put every measurement in both mm and in, like 16.60 mm (0.654 in).
+- Do not add anything that is not in the text.
+Only reply with the Markdown.
+
+My text:
+`;
 
 // The Build Assistant. Collapsed by default, available on every screen, and tied to the project (and step) on the page.
 export default function AssistantPanel() {
@@ -157,6 +172,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
                   <div className="ai-quick">
                     <p className="hint">Ask anything about {stepId && scope === "step" ? "this step" : "this project"}. Try:</p>
                     {(stepId && scope === "step" ? QUICK_STEP : QUICK_PROJECT).map((q) => <button key={q} type="button" className="btn btn-sm" onClick={() => setText(q)}>{q}</button>)}
+                    <button type="button" className="btn btn-sm" onClick={() => { setText(IMPORT_PROMPT); document.getElementById("ai-text")?.focus(); }}>{IMPORT_LABEL}</button>
                   </div>
                 )}
                 {thinking && <div className="ai-msg assistant" role="status">Thinking…</div>}
