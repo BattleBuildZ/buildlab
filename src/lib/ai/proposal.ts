@@ -1,8 +1,8 @@
 // What the assistant may propose, and how an approved proposal becomes a change.
 // The model's output is untrusted text: it is parsed, checked against a strict schema, and turned into changes by code here, never executed.
 import { z } from "zod";
-import { hasActiveContent, validateGuide, type Issue } from "@/lib/v2/guide";
-import type { ExBlock, ExCheck } from "@/lib/v2/merge";
+import { hasActiveContent, validateGuide, type Issue } from "@/lib/build/guide";
+import type { ExBlock, ExCheck } from "@/lib/build/merge";
 
 const AUTHORED = ["text", "warning", "action", "troubleshooting", "note"] as const;
 const KEPT = new Set(["resource", "media"]); // blocks the assistant cannot author or remove: they point at files, models and photos

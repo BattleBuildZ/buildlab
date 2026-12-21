@@ -16,11 +16,8 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
 
 const BUCKET = "component-files";
 
-function refresh(componentId?: string) {
-  revalidatePath("/electronics/inventory");
-  revalidatePath("/v2/projects/[id]/components", "layout"); // the same inventory is under the Components tab in 2.0
-  revalidatePath("/electronics/locations");
-  if (componentId) revalidatePath(`/electronics/inventory/${componentId}`);
+function refresh() {
+  revalidatePath("/projects/[id]/components", "layout");
 }
 
 const optInt = (label: string, min = 0, max = 1_000_000) =>
@@ -144,13 +141,13 @@ export async function saveComponent(componentId: string | null, input: unknown):
         return fail(`The component was not saved because its starting stock could not be recorded: ${mErr.message}`);
       }
     }
-    refresh(newId);
+    refresh();
     return { ok: true, data: { id: newId } };
   }
   const { data, error } = await supabase.from("electronic_components").update(row).eq("id", componentId).select("id");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1) return fail("That component no longer exists.");
-  refresh(componentId);
+  refresh();
   return { ok: true, data: { id: componentId } };
 }
 
@@ -164,7 +161,7 @@ export async function archiveComponent(componentId: string, typedName: string): 
   const { data, error } = await supabase.from("electronic_components").update({ archived_at: new Date().toISOString() }).eq("id", componentId).select("id,archived_at");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || !data![0].archived_at) return fail("The component was not archived.");
-  refresh(componentId);
+  refresh();
   return { ok: true };
 }
 
@@ -174,7 +171,7 @@ export async function restoreComponent(componentId: string): Promise<ActionResul
   const { data, error } = await supabase.from("electronic_components").update({ archived_at: null }).eq("id", componentId).select("id,archived_at");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || data![0].archived_at) return fail("The component was not restored.");
-  refresh(componentId);
+  refresh();
   return { ok: true };
 }
 
@@ -213,7 +210,7 @@ export async function recordMovement(componentId: string, input: unknown): Promi
   // Confirm from the stored row, not from what we expected.
   const { data: after } = await supabase.from("electronic_components").select("quantity_on_hand").eq("id", componentId).maybeSingle();
   if (!after || after.quantity_on_hand !== data![0].quantity_after) return fail("The stock change was recorded but the new count could not be confirmed. Refresh the page.");
-  refresh(componentId);
+  refresh();
   return { ok: true, data: { quantityAfter: after.quantity_on_hand as number } };
 }
 
@@ -324,7 +321,7 @@ export async function addComponentFile(componentId: string, input: unknown): Pro
     await removeObjects(supabase, [m.data.storage_path, m.data.display_path]);
     return fail(error?.message ?? "The file was not saved.");
   }
-  refresh(componentId);
+  refresh();
   return { ok: true };
 }
 
@@ -338,7 +335,7 @@ export async function addComponentLink(componentId: string, input: unknown): Pro
   const { data, error } = await supabase.from("component_assets").insert({ component_id: componentId, ...m.data }).select("id");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1) return fail("The link was not saved.");
-  refresh(componentId);
+  refresh();
   return { ok: true };
 }
 
@@ -348,7 +345,7 @@ export async function setAssetVerified(componentId: string, assetId: string, ver
   const { data, error } = await supabase.from("component_assets").update({ verified }).eq("id", assetId).eq("component_id", componentId).select("id,verified");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || data![0].verified !== verified) return fail("The change was not saved.");
-  refresh(componentId);
+  refresh();
   return { ok: true };
 }
 
@@ -361,7 +358,7 @@ export async function deleteComponentAsset(componentId: string, assetId: string)
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1) return fail("That file no longer exists.");
   await removeObjects(supabase, [a.storage_path, a.display_path]);
-  refresh(componentId);
+  refresh();
   return { ok: true };
 }
 

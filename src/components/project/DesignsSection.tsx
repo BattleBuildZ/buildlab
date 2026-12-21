@@ -4,7 +4,7 @@ export type AttachedDesign = { id: string; name: string; updated: string };
 
 // 3D designs attached to this project from the 3D Designs tool. Opening one goes to the tool; sending its printed parts to
 // the Print Checklist happens there, under "Export and project".
-export default function DesignsSection({ designs, listHref = "/tools/designs", openBase = "/tools/designs" }: { designs: AttachedDesign[]; listHref?: string; openBase?: string }) {
+export default function DesignsSection({ designs, listHref, openBase }: { designs: AttachedDesign[]; listHref: string; openBase: string }) {
   return (
     <section id="designs" className="card section" aria-labelledby="h-designs">
       <div className="section-head">

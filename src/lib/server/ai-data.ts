@@ -2,16 +2,16 @@ import type { ContextData } from "@/lib/ai/context";
 import { aiFlag, availableProviders, modelFor, providerAvailable } from "@/lib/ai/providers";
 import type { Level, Mode, ProviderId } from "@/lib/ai/types";
 import { PROVIDERS } from "@/lib/ai/types";
-import { writeTarget } from "@/lib/v2/target";
-import { isMissing } from "./modules-common";
-import { isSetup, loadBuild, type Supa } from "./v2-data";
+import { isLocalDatabase } from "@/lib/ai/local-db";
+import { isMissing } from "./db";
+import { isSetup, loadBuild, type Supa } from "./build-data";
 
-export const AI_SETUP = "The AI assistant is not set up on this database yet. Take a backup, then run migration 0013 (see docs/buildlab-v2.md).";
+export const AI_SETUP = "The AI assistant is not set up on this database yet. Take a backup, then run migration 0013 (see docs/buildlab.md).";
 
 // The mock provider is a test aid. It is only ever usable against a local database.
 export function providerUsable(p: ProviderId): boolean {
   if (!providerAvailable(p)) return false;
-  return p !== "mock" || writeTarget().host.match(/^(localhost|127\.0\.0\.1|::1)$/) !== null;
+  return p !== "mock" || isLocalDatabase();
 }
 export const usableProviders = () => availableProviders().filter(providerUsable);
 
@@ -20,7 +20,7 @@ export type AiStatus =
   | { state: "off"; reason: string }                // the server switch (BUILDLAB_AI) is off
   | { state: "setup"; reason: string }              // migration 0013 is not applied
   | {
-    state: "ready"; settings: AiSettings; providers: ProviderId[]; projectEnabled: boolean; spentMicros: number; canWrite: boolean;
+    state: "ready"; settings: AiSettings; providers: ProviderId[]; projectEnabled: boolean; spentMicros: number;
     problem: string | null;                        // why the assistant cannot answer right now, if it cannot
   };
 
@@ -49,14 +49,12 @@ export async function loadStatus(supabase: Supa, projectId: string | null): Prom
     if (p.error && !isMissing(p.error)) throw new Error(p.error.message);
     projectEnabled = p.data ? !!p.data.enabled : true;
   }
-  const w = writeTarget();
   const providers = usableProviders();
   let problem: string | null = null;
   if (!s.settings.enabled) problem = "The assistant is turned off. Turn it on in Settings.";
   else if (!projectEnabled) problem = "The assistant is turned off for this project. Turn it on from the project's Overview.";
   else if (!providers.includes(s.settings.provider)) problem = `No API key is set on the server for ${s.settings.provider === "mock" ? "the test provider" : s.settings.provider}. Add it to the server settings, or choose another provider in Settings.`;
-  else if (!w.allowed) problem = `Read-only preview: ${w.reason}`;
-  return { state: "ready", settings: s.settings, providers, projectEnabled, spentMicros: await spentThisMonth(supabase), canWrite: w.allowed, problem };
+  return { state: "ready", settings: s.settings, providers, projectEnabled, spentMicros: await spentThisMonth(supabase), problem };
 }
 
 // Everything the assistant may be shown about a project. Each source is optional: a missing table just means that section is empty.

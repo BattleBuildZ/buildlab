@@ -6,7 +6,7 @@ import { isLow, LOCATION_KIND_LABEL, type Location } from "@/lib/electronics";
 import type { ElecLinks } from "@/lib/elec-links";
 import { createClient } from "@/lib/supabase/server";
 
-// One implementation, shared by classic Storage Locations and the 2.0 Components tab (reached from an item). `id` must already be a valid uuid.
+// A storage location, reached from a component. `id` must already be a valid uuid.
 export default async function LocationView({ id, links }: { id: string; links: ElecLinks }) {
   const supabase = await createClient();
   const { data: l } = await supabase.from("component_storage_locations").select("id,name,kind,parent_id,notes,qr_token,archived_at").eq("id", id).maybeSingle();
@@ -23,7 +23,7 @@ export default async function LocationView({ id, links }: { id: string; links: E
 
   return (
     <>
-      <div className="crumbs">{links.embedded ? <Link href={links.list}>Component Inventory</Link> : <Link href={links.location}>Storage Locations</Link>}{parent && <> / <Link href={`${links.location}/${parent.id}`}>{parent.name}</Link></>} / {loc.name}</div>
+      <div className="crumbs"><Link href={links.list}>Component Inventory</Link>{parent && <> / <Link href={`${links.location}/${parent.id}`}>{parent.name}</Link></>} / {loc.name}</div>
       <div className="page-head">
         <div>
           <h1>{loc.name}</h1>

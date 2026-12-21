@@ -48,7 +48,7 @@ function Table({ rows }: { rows: SheetCutRow[] }) {
   );
 }
 
-// One cut sheet for Classic and 2.0: the Classic page and the 2.0 Design tab's Print action both render this.
+// The cut sheet: the Design tab's Print action renders this.
 export default async function CutSheetView({ id, view, selfHref, backHref, backLabel }: { id: string; view?: string; selfHref: string; backHref: string; backLabel: string }) {
   const supabase = await createClient();
   const project = await loadProjectName(supabase, id);

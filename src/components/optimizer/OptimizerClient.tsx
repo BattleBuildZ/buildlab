@@ -16,11 +16,9 @@ import type { HardwareView, PurchaseView, RunView } from "./types";
 
 type Tab = "plan" | "stock" | "runs" | "buy" | "cut";
 
-// backHref / cutListHref let the 2.0 Design tab reuse the optimizer with its own addresses; the defaults are classic BuildLab.
-export default function OptimizerClient(props: { backHref?: string; cutListHref?: string; project: { id: string; name: string }; parts: PartIn[]; stock: StockFull[]; settings: Settings; runs: RunView[]; purchases: PurchaseView[]; hardware: HardwareView[] }) {
+export default function OptimizerClient(props: { backHref: string; cutListHref: string; project: { id: string; name: string }; parts: PartIn[]; stock: StockFull[]; settings: Settings; runs: RunView[]; purchases: PurchaseView[]; hardware: HardwareView[] }) {
   const { project, parts, stock, settings, runs, purchases, hardware } = props;
-  const backHref = props.backHref ?? `/projects/${project.id}`;
-  const cutListHref = props.cutListHref ?? `/projects/${project.id}#cut-list`;
+  const { backHref, cutListHref } = props;
   const [tab, setTab] = useState<Tab>(stock.length === 0 ? "stock" : "plan");
   const [viewing, setViewing] = useState<RunView | null>(null);
   const stockIn = useMemo(() => stock.map((r) => stockFromRow(r as unknown as StockRow)), [stock]);

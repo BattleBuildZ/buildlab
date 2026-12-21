@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renameDesign, saveDesign } from "@/lib/actions/designs";
 import type { SaveState } from "@/components/workspace";
 import { evaluateDoc, type BodyEval } from "@/lib/design/engine";
-import { checkMesh } from "@/lib/model/geometry";
+import { checkMesh } from "@/lib/design/stl";
 import { trisOf } from "@/lib/design/mesh";
 import { setDim } from "@/lib/design/dims";
 import {

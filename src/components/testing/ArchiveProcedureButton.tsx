@@ -7,7 +7,7 @@ import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";
 
 // Two distinct confirmations. Archiving hides the procedure from the bench; every version and past run is kept.
-export default function ArchiveProcedureButton({ id, name, archived, benchBase = "/electronics/test-bench" }: { id: string; name: string; archived: boolean; benchBase?: string }) {
+export default function ArchiveProcedureButton({ id, name, archived, benchBase }: { id: string; name: string; archived: boolean; benchBase: string }) {
   const router = useRouter();
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [typed, setTyped] = useState("");

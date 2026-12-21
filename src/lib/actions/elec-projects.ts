@@ -13,11 +13,10 @@ const SETUP = "Electronics projects are not set up yet. Run migration 0007 in th
 const missing = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === "42P01" || e.code === "PGRST205" || /Could not find the table|does not exist/i.test(e.message ?? "")));
 
 function refresh(projectId?: string) {
-  revalidatePath("/electronics/projects");
-  revalidatePath("/v2/projects/[id]", "layout"); // the same parts, experiments, criteria and details are in the 2.0 tabs
+  revalidatePath("/projects/[id]", "layout");
   revalidatePath("/projects");
   revalidatePath("/");
-  if (projectId) { revalidatePath(`/electronics/projects/${projectId}`); revalidatePath(`/projects/${projectId}`); }
+  if (projectId) revalidatePath(`/projects/${projectId}`);
 }
 
 const newSchema = z.object({

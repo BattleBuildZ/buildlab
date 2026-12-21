@@ -5,7 +5,7 @@ import NumField from "@/components/model/NumField";
 import { newProfile, snap } from "@/lib/design/ops";
 import { bulgeThrough, profilePolygon, profileProblem, toPolyPoints, type P2 } from "@/lib/design/sketch";
 import { MAX_POINTS, MAX_PROFILES, round3, type Profile, type Pt } from "@/lib/design/types";
-import { mmToInDisplay } from "@/lib/model/types";
+import { mmToInDisplay } from "@/lib/design/units";
 
 type Tool = "select" | "pan" | "line" | "rect" | "circle" | "ngon";
 type View = { cx: number; cy: number; ppm: number }; // world centre of the canvas and pixels per millimetre

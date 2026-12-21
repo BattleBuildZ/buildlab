@@ -12,15 +12,9 @@ const optText = (max: number) => text(max).optional().nullable().transform((v) =
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const first = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again.";
 
-function refresh(opts: { componentId?: string | null; procedureId?: string; runId?: string } = {}) {
-  revalidatePath("/electronics/test-bench");
-  revalidatePath("/electronics/history");
-  revalidatePath("/electronics/inventory");
-  revalidatePath("/v2/projects/[id]/components", "layout");
-  if (opts.componentId) revalidatePath(`/electronics/inventory/${opts.componentId}`);
-  if (opts.procedureId) revalidatePath(`/electronics/test-bench/${opts.procedureId}`);
-  if (opts.runId) revalidatePath(`/electronics/history/${opts.runId}`);
-  revalidatePath("/v2/projects/[id]/testing", "layout"); // the same bench is the Testing tab in 2.0
+function refresh() {
+  revalidatePath("/projects/[id]/components", "layout");
+  revalidatePath("/projects/[id]/testing", "layout");
 }
 
 const num = (label: string, min = 0, max = 1_000_000) =>
@@ -115,7 +109,7 @@ export async function createProcedure(input: unknown): Promise<ActionResult<{ id
   }
   const { data: upd, error: uErr } = await supabase.from("test_procedures").update({ current_version_id: ver![0].id }).eq("id", procId).select("id,current_version_id");
   if (uErr || (upd ?? []).length !== 1 || upd![0].current_version_id !== ver![0].id) return fail(uErr?.message ?? "The procedure was saved but its first version could not be set as current. Open it from the list and try again.");
-  refresh({ componentId: p.data.component_id, procedureId: procId });
+  refresh();
   return { ok: true, data: { id: procId } };
 }
 
@@ -144,7 +138,7 @@ export async function addProcedureVersion(procedureId: string, input: unknown): 
     .eq("id", procedureId)
     .select("id,current_version_id");
   if (uErr || (upd ?? []).length !== 1 || upd![0].current_version_id !== ver![0].id) return fail(uErr?.message ?? "Version saved but it could not be made current. Reload and check.");
-  refresh({ componentId: proc.component_id, procedureId });
+  refresh();
   return { ok: true, data: { version: next } };
 }
 
@@ -157,7 +151,7 @@ export async function setProcedureArchived(procedureId: string, archived: boolea
   const { data, error } = await supabase.from("test_procedures").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", procedureId).select("id,archived_at");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || Boolean(data![0].archived_at) !== archived) return fail("The change was not saved.");
-  refresh({ componentId: proc.component_id, procedureId });
+  refresh();
   return { ok: true };
 }
 
@@ -257,15 +251,15 @@ export async function recordTestRun(input: unknown): Promise<ActionResult<{ id: 
     const { data: ms, error: mErr } = await supabase.from("test_measurements").insert(measurements.map((m) => ({ ...m, test_run_id: runId, source: "user_entered" }))).select("id");
     // Test history is append-only, so a half-saved run cannot be rolled back. Say so plainly.
     if (mErr || (ms ?? []).length !== measurements.length) {
-      refresh({ componentId: d.component_id, runId });
+      refresh();
       return fail(`The run was saved, but its readings were not (${mErr?.message ?? "not all saved"}). Open Test History to see it. History cannot be edited, so record a new run with the readings.`);
     }
   }
 
   // Read the component back: the status shown must be the one the database holds.
   const { data: after } = await supabase.from("electronic_components").select("test_status").eq("id", d.component_id).maybeSingle();
-  refresh({ componentId: d.component_id, procedureId: undefined, runId });
-  if (d.version_id) { revalidatePath("/electronics/test-bench", "layout"); revalidatePath("/v2/projects/[id]/testing", "layout"); }
+  refresh();
+  if (d.version_id) { revalidatePath("/projects/[id]/testing", "layout"); }
   return { ok: true, data: { id: runId, status: String(after?.test_status ?? d.outcome) } };
 }
 
@@ -284,7 +278,7 @@ export async function addUnit(componentId: string, input: unknown): Promise<Acti
   const { data, error } = await supabase.from("component_units").insert({ component_id: componentId, label: p.data.label, notes: p.data.notes }).select("id");
   if (error) return fail(error.code === "23505" ? "A unit with that label already exists for this component." : error.message);
   if ((data ?? []).length !== 1) return fail("The unit was not saved.");
-  refresh({ componentId });
+  refresh();
   return { ok: true };
 }
 
@@ -294,6 +288,6 @@ export async function setUnitRetired(componentId: string, unitId: string, retire
   const { data, error } = await supabase.from("component_units").update({ retired_at: retired ? new Date().toISOString() : null }).eq("id", unitId).eq("component_id", componentId).select("id,retired_at");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || Boolean(data![0].retired_at) !== retired) return fail("The change was not saved.");
-  refresh({ componentId });
+  refresh();
   return { ok: true };
 }

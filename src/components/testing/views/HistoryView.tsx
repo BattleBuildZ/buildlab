@@ -9,7 +9,7 @@ const day = /^\d{4}-\d{2}-\d{2}$/;
 const LIMIT = 200;
 const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-// One implementation, shared by classic Test History and the 2.0 Testing tab. Read only: runs cannot be edited or deleted.
+// The Testing tab's run history view. Read only: runs cannot be edited or deleted.
 export default async function HistoryView({ sp, links }: { sp: Record<string, string | string[] | undefined>; links: TestLinks }) {
   const comp = pick(sp.component), outcome = pick(sp.outcome), source = pick(sp.source), from = pick(sp.from), to = pick(sp.to);
   const supabase = await createClient();
@@ -38,10 +38,10 @@ export default async function HistoryView({ sp, links }: { sp: Record<string, st
           <p className="lede">Every test run, newest first. Runs cannot be edited or deleted. A failed test stays on record even after a later pass.</p>
         </div>
         <div className="row no-print">
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not a page */}
-          <a className="btn" href="/electronics/history/export?type=runs">Export runs CSV</a>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not a page */}
-          <a className="btn" href="/electronics/history/export?type=measurements">Export readings CSV</a>
+          { }
+          <a className="btn" href="/history/export?type=runs">Export runs CSV</a>
+          { }
+          <a className="btn" href="/history/export?type=measurements">Export readings CSV</a>
         </div>
       </div>
 

@@ -6,7 +6,7 @@ import { toPrintFrame, trisOf } from "@/lib/design/mesh";
 import { addBody, bodyById, combineBodies, duplicateBody, makeBody, newProfile, releaseCombine, removeBody, rotateBy, setHeight, setProfiles, updateBody } from "@/lib/design/ops";
 import { bulgeThrough, profilePolygon, profileProblem, selfIntersects, signedArea } from "@/lib/design/sketch";
 import { designSchema, emptyDesign, type Body, type DesignDoc } from "@/lib/design/types";
-import { checkMesh, parseStl, stlBinary } from "@/lib/model/geometry";
+import { checkMesh, parseStl, stlBinary } from "@/lib/design/stl";
 
 let api: Api;
 beforeAll(async () => {

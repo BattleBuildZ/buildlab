@@ -4,9 +4,9 @@ import { AiError } from "@/lib/ai/types";
 import { buildContext, both, type ContextData } from "@/lib/ai/context";
 import { systemPrompt } from "@/lib/ai/prompt";
 import { parseReply, stepContentDoc, proposedText, newStepsGuide, isStale, type CurrentStep, type StepContentProposal, type NewStepsProposal } from "@/lib/ai/proposal";
-import { validateGuideText } from "@/lib/v2/guide";
-import type { ExBlock, ExCheck } from "@/lib/v2/merge";
-import type { V2Step } from "@/lib/v2/types";
+import { validateGuideText } from "@/lib/build/guide";
+import type { ExBlock, ExCheck } from "@/lib/build/merge";
+import type { BuildStep } from "@/lib/build/types";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const req = { model: "m", system: "SYS", messages: [{ role: "user" as const, content: "hi" }], maxTokens: 100 };
@@ -87,7 +87,7 @@ describe("cost and spending limits", () => {
 
 const blk = (id: string, type: string, text: string, extra: Partial<ExBlock> = {}): ExBlock => ({ id, type, text, resourceId: null, locator: "", payload: {}, ...extra });
 const chk = (id: string, text: string, extra: Partial<ExCheck> = {}): ExCheck => ({ id, text, required: true, kind: "check", unit: null, min: null, max: null, ...extra });
-const step = (id: string, title: string, extra: Partial<V2Step> = {}): V2Step => ({ id, title, instructions: null, notes: null, estMinutes: null, optional: false, groupId: null, sortKey: "k", revision: 1, archived: false, blocks: [], checks: [], requires: [], completedInV1: false, ...extra });
+const step = (id: string, title: string, extra: Partial<BuildStep> = {}): BuildStep => ({ id, title, instructions: null, notes: null, estMinutes: null, optional: false, groupId: null, sortKey: "k", revision: 1, archived: false, blocks: [], checks: [], requires: [], completedInV1: false, ...extra });
 const S1 = "11111111-1111-4111-8111-111111111111", S2 = "22222222-2222-4222-8222-222222222222";
 const data = (over: Partial<ContextData> = {}): ContextData => ({
   project: { id: "p", name: "Stool", description: "A small stool", status: "active", features: ["build", "design"] },

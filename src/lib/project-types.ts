@@ -18,7 +18,6 @@ export type CutItem = {
   cut_units: CutUnit[];
 };
 export type Hardware = {
-  component_id?: string | null;
   id: string;
   name: string;
   quantity_required: number | string | null;

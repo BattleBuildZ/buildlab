@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { mmToInDisplay } from "@/lib/model/types";
+import { mmToInDisplay } from "@/lib/design/units";
 
 // A number box that takes an exact typed value. The value is applied when you press Enter or leave the box; Escape puts the
 // old value back. A value outside the allowed range is refused with a reason instead of being silently changed.

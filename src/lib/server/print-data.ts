@@ -1,5 +1,5 @@
 // Reads shared by the CSV export and the printable cut sheet / build instructions pages. Not a "use server" module.
-import type { CsvCutRow } from "@/lib/model/cutcsv";
+import type { CsvCutRow } from "@/lib/design/cutcsv";
 import type { Supa } from "./assets";
 
 export type SheetCutRow = CsvCutRow & { id: string; assemblyId: string; sort: number };

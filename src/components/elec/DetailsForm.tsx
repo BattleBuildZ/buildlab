@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { updateElectronicsDetails } from "@/lib/actions/elec-projects";
-import { DEV_STATUSES, DEV_STATUS_LABEL, DIFFICULTIES, DIFFICULTY_LABEL, FIRMWARES, FIRMWARE_LABEL, PLATFORMS, PLATFORM_LABEL, TABS, TAB_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform, type Tab } from "@/lib/elec-project";
+import { DEV_STATUSES, DEV_STATUS_LABEL, DIFFICULTIES, DIFFICULTY_LABEL, FIRMWARES, FIRMWARE_LABEL, PLATFORMS, PLATFORM_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform } from "@/lib/elec-project";
 import { ErrorLine, useRun } from "../project/ui";
 
-export type Details = { platform: Platform; firmware: Firmware; difficulty: Difficulty; dev_status: DevStatus; category: string; microcontroller: string; power_requirements: string; objective: string; enabled_tabs: Tab[] };
+export type Details = { platform: Platform; firmware: Firmware; difficulty: Difficulty; dev_status: DevStatus; category: string; microcontroller: string; power_requirements: string; objective: string; enabled_tabs: string[] };
 
-// hideTabs: the 2.0 Overview has its own workspace switches, so the classic tab list is left out there and kept as it was.
-export default function DetailsForm({ projectId, initial, hideTabs = false }: { projectId: string; initial: Details; hideTabs?: boolean }) {
+export default function DetailsForm({ projectId, initial }: { projectId: string; initial: Details }) {
   const { pending, error, run } = useRun();
   const [d, setD] = useState<Details>(initial);
   const [saved, setSaved] = useState(false);
@@ -33,17 +32,6 @@ export default function DetailsForm({ projectId, initial, hideTabs = false }: { 
       </div>
       <div className="field"><label htmlFor="d-pow">Power requirements</label><input id="d-pow" className="input" maxLength={300} value={d.power_requirements} onChange={(e) => set("power_requirements", e.target.value)} /></div>
       <div className="field"><label htmlFor="d-obj">Objective and requirements</label><textarea id="d-obj" className="textarea" rows={8} maxLength={6000} value={d.objective} onChange={(e) => set("objective", e.target.value)} /></div>
-      {hideTabs ? null : <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label">Tabs to show</legend>
-        <div className="row">
-          {TABS.map((t) => (
-            <label key={t} className="row" style={{ gap: 6 }}>
-              <input type="checkbox" checked={d.enabled_tabs.includes(t)} onChange={(e) => set("enabled_tabs", e.target.checked ? [...d.enabled_tabs, t] : d.enabled_tabs.filter((x) => x !== t))} />
-              {TAB_LABEL[t]}
-            </label>
-          ))}
-        </div>
-      </fieldset>}
       <ErrorLine error={error} />
       <div className="row">
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save details"}</button>

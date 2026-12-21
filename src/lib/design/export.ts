@@ -1,5 +1,5 @@
 // File exporters for the design tool. Pure functions: bytes or text in, bytes or text out. All numbers are millimetres.
-import { zipStore } from "@/lib/model/zip";
+import { zipStore } from "@/lib/design/zip";
 import { arcOf, profilePolygon, bounds, type P2 } from "./sketch";
 import { weld, type Tris } from "./mesh";
 import type { Profile } from "./types";

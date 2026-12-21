@@ -5,7 +5,7 @@ import { fmtRange, SOURCE_LABEL, type CriteriaSnapshot } from "@/lib/testing";
 import type { TestLinks } from "@/lib/testing-links";
 import { createClient } from "@/lib/supabase/server";
 
-// One implementation, shared by classic Test History and the 2.0 Testing tab. `id` must already be a valid uuid.
+// The Testing tab's run history view. `id` must already be a valid uuid.
 export default async function RunView({ id, links }: { id: string; links: TestLinks }) {
   const supabase = await createClient();
   const { data: run } = await supabase.from("test_runs").select("*").eq("id", id).maybeSingle();

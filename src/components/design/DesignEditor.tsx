@@ -26,7 +26,7 @@ function useWide() {
   );
 }
 
-export default function DesignEditor({ designId, initialName, initialDoc, initialRevision, projects, initialProjectId, setupHint, backHref = "/tools/designs", backLabel = "3D Designs", projectBase = "/projects" }: { backLabel?: string; designId: string; initialName: string; initialDoc: DesignDoc; initialRevision: number; projects: { id: string; name: string }[]; initialProjectId: string | null; setupHint?: string; backHref?: string; projectBase?: string }) {
+export default function DesignEditor({ designId, initialName, initialDoc, initialRevision, projects, initialProjectId, setupHint, backHref, backLabel }: { backLabel: string; designId: string; initialName: string; initialDoc: DesignDoc; initialRevision: number; projects: { id: string; name: string }[]; initialProjectId: string | null; setupHint?: string; backHref: string }) {
   const ed = useDesignEditor({ designId, initialName, initialDoc, initialRevision });
   const wide = useWide();
   const [items, setItems] = useState<Drawer>(null);
@@ -117,7 +117,7 @@ export default function DesignEditor({ designId, initialName, initialDoc, initia
       <BottomBar ed={ed} sketching={sketching} />
 
       <Modal open={make} onClose={() => setMake(false)} title="Make" wide>
-        {make ? <DesignOutputs ed={ed} designId={designId} designName={ed.name} projects={projects} initialProjectId={initialProjectId} projectBase={projectBase} instructionsPath={projectBase === "/projects" ? "instructions" : "build"} cutSheetPath={projectBase === "/projects" ? "cut-sheet" : "design/cut-sheet"} /> : null}
+        {make ? <DesignOutputs ed={ed} designId={designId} designName={ed.name} projects={projects} initialProjectId={initialProjectId} /> : null}
       </Modal>
     </div>
   );

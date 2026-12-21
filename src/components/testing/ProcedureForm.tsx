@@ -163,7 +163,7 @@ function Form({ mode, components, initial, onDone }: {
   );
 }
 
-export function NewProcedureButton({ components, defaultComponentId, label = "New procedure", benchBase = "/electronics/test-bench" }: { components: CompOption[]; defaultComponentId?: string; label?: string; benchBase?: string }) {
+export function NewProcedureButton({ components, defaultComponentId, label = "New procedure", benchBase }: { components: CompOption[]; defaultComponentId?: string; label?: string; benchBase: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (

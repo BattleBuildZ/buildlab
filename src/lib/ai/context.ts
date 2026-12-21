@@ -1,12 +1,12 @@
 // Turns what BuildLab knows about a project into the text the assistant is given.
 // Pure: no database, no network. The manifest says exactly what was and was not included, and is shown to the person.
-import type { V2Result, V2Step } from "@/lib/v2/types";
+import type { StepResult, BuildStep } from "@/lib/build/types";
 
 export type ContextData = {
   project: { id: string; name: string; description: string | null; status: string; features: string[] };
-  steps: V2Step[];                       // active steps in order
+  steps: BuildStep[];                       // active steps in order
   selectedStepId: string | null;
-  results: Record<string, V2Result>;
+  results: Record<string, StepResult>;
   resourceTitles: { id: string; kind: string; title: string }[];
   codeExcerpts: { title: string; text: string; revision: number }[];
   hardware: { name: string; required: number | null; acquired: number | null; ready: boolean; notes: string | null; unitPrice: number | null; url: string | null }[];
@@ -34,12 +34,12 @@ const oneLine = (s: string | null | undefined, n: number) => clip((s ?? "").repl
 
 type Section = { name: string; total: number; lines: string[]; cap: number; header: string };
 
-function stepLine(s: V2Step, i: number, r: V2Result | undefined): string {
+function stepLine(s: BuildStep, i: number, r: StepResult | undefined): string {
   const st = r ? (r.source === "v2" && r.stepRevision < s.revision && r.status === "done" ? "done, review needed" : r.status) : "not started";
   return `${i + 1}. ${s.title} [${st}${s.optional ? ", optional" : ""}] id=${s.id}`;
 }
 
-export function stepDetail(s: V2Step, r: V2Result | undefined): string {
+export function stepDetail(s: BuildStep, r: StepResult | undefined): string {
   const out: string[] = [`STEP: ${s.title}`, `id=${s.id} revision=${s.revision}${s.optional ? " optional" : ""}${s.estMinutes ? ` about ${s.estMinutes} min` : ""}`];
   if (r) out.push(`progress: ${r.status}${Object.keys(r.checks).length ? `, ${Object.values(r.checks).filter(Boolean).length} of ${s.checks.filter((c) => c.kind === "check").length} checks ticked` : ""}`);
   if (s.instructions) out.push(`instructions: ${oneLine(s.instructions, 1500)}`);

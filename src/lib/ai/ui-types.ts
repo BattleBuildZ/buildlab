@@ -7,5 +7,5 @@ export type MsgRow = { id: string; role: "user" | "assistant"; content: string; 
 export type ConvDetail = { conv: ConvRow; messages: MsgRow[]; proposals: PropRow[] };
 export type PanelStatus =
   | { state: "off" | "setup"; reason: string }
-  | { state: "ready"; enabled: boolean; projectEnabled: boolean; problem: string | null; provider: ProviderId; model: string; level: Level; limitCents: number; spentMicros: number; providers: ProviderId[]; canWrite: boolean };
+  | { state: "ready"; enabled: boolean; projectEnabled: boolean; problem: string | null; provider: ProviderId; model: string; level: Level; limitCents: number; spentMicros: number; providers: ProviderId[] };
 export type PreviewData = { kind: "step_content"; stale: boolean; currentRevision: number | null; before: string; after: string; stepTitle: string } | { kind: "new_steps"; text: string; count: number };

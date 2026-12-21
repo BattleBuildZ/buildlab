@@ -11,7 +11,7 @@ const NET = "Could not reach the server. Nothing was changed. Check your connect
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 // openBase / projectBase let the 2.0 Design tab reuse this list with its own addresses; the defaults are classic BuildLab.
-export default function DesignList({ items, openBase = "/tools/designs", projectBase = "/projects" }: { items: DesignListItem[]; openBase?: string; projectBase?: string }) {
+export default function DesignList({ items, openBase, projectBase }: { items: DesignListItem[]; openBase: string; projectBase: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

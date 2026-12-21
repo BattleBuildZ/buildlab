@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 
 type Row = Pick<ComponentRow, "id" | "name" | "part_number" | "variant" | "manufacturer" | "category_id" | "storage_location_id" | "quantity_on_hand" | "min_stock_threshold" | "test_status" | "condition" | "archived_at">;
 
-// One implementation, shared by classic Component Inventory and the 2.0 Components tab.
+// The Components tab inventory.
 export default async function InventoryView({ sp, links }: { sp: Record<string, string | string[] | undefined>; links: ElecLinks }) {
   const pick = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const q = pick("q").trim(), cat = pick("cat"), loc = pick("loc"), stock = pick("stock"), test = pick("test"), archived = pick("archived") === "1";
@@ -57,9 +57,9 @@ export default async function InventoryView({ sp, links }: { sp: Record<string, 
         </div>
         <div className="row">
           <CsvImport />
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not a page */}
-          <a className="btn" href="/electronics/inventory/export?type=components">Export CSV</a>
-          {links.embedded && <AddLocationButton locations={locations} />}
+          { }
+          <a className="btn" href="/inventory/export?type=components">Export CSV</a>
+          <AddLocationButton locations={locations} />
           <AddComponentButton categories={categories} locations={locations} itemBase={links.item} />
         </div>
       </div>

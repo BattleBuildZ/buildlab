@@ -23,3 +23,6 @@ export function parseLen(text: string, units: Units): number | null {
   const mm = units === "in" ? v * MM_PER_IN : v;
   return Math.round(mm * 1000) / 1000;
 }
+
+// An inch value for an editable field: up to 4 decimals, no trailing zeros.
+export const mmToInDisplay = (mm: number) => String(parseFloat((mm / MM_PER_IN).toFixed(4)));

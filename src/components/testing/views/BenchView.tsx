@@ -5,7 +5,7 @@ import { loadRunTargets } from "@/lib/test-data";
 import type { TestLinks } from "@/lib/testing-links";
 import { createClient } from "@/lib/supabase/server";
 
-// The procedure list. One implementation: classic Test Bench and the 2.0 Testing tab both render this.
+// The procedure list.
 export default async function BenchView({ showArchived, links }: { showArchived: boolean; links: TestLinks }) {
   const supabase = await createClient();
 
@@ -35,18 +35,11 @@ export default async function BenchView({ showArchived, links }: { showArchived:
         <div className="row no-print">
           <RunTestPicker targets={targets} procedure={null} label="Record a test" historyBase={links.history} />
           <NewProcedureButton components={options} benchBase={links.bench} />
-          {links.embedded ? <Link className="btn" href={links.history}>Test history</Link> : null}
+          <Link className="btn" href={links.history}>Test history</Link>
         </div>
       </div>
 
-      {links.embedded ? (
-        <p className="hint"><Link href={showArchived ? links.bench : `${links.bench}?archived=1`}>{showArchived ? "Show active procedures" : "Show archived procedures"}</Link></p>
-      ) : (
-        <div className="tabs" role="navigation" aria-label="Procedure list">
-          <Link href={links.bench} aria-current={showArchived ? undefined : "page"}>Active</Link>
-          <Link href={`${links.bench}?archived=1`} aria-current={showArchived ? "page" : undefined}>Archived</Link>
-        </div>
-      )}
+      <p className="hint"><Link href={showArchived ? links.bench : `${links.bench}?archived=1`}>{showArchived ? "Show active procedures" : "Show archived procedures"}</Link></p>
 
       {list.length === 0 ? (
         <div className="empty">

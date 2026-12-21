@@ -1,4 +1,4 @@
-import { cutListCsv } from "@/lib/model/cutcsv";
+import { cutListCsv } from "@/lib/design/cutcsv";
 import { loadCutSheet, loadProjectName, safeFile } from "@/lib/server/print-data";
 import { createClient } from "@/lib/supabase/server";
 

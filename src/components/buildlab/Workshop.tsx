@@ -1,0 +1,252 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { addNote, completeStep, moveCursor, reopenStep, reportIssue, saveProgress, startBuildRun } from "@/lib/actions/build";
+import Modal from "@/components/Modal";
+import { ErrorLine, Meter, useRun } from "@/components/project/ui";
+import { describeLocator, parseLocator } from "@/lib/build/guide";
+import type { BuildData, StepResult, BuildStep } from "@/lib/build/types";
+
+type Sync = "saved" | "saving" | "failed";
+const isDone = (r: StepResult | undefined) => r?.status === "done" || r?.status === "skipped";
+const typing = (t: EventTarget | null) => { const e = t as HTMLElement | null; return !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable); };
+
+export default function Workshop({ build, initialId }: { build: BuildData; initialId: string | null }) {
+  const router = useRouter();
+  const steps = build.steps;
+  const [currentId, setCurrentId] = useState<string | null>(initialId ?? steps[0]?.id ?? null);
+  const start = useRun();
+  const [full, setFull] = useState(false);
+  useEffect(() => { const h = () => setFull(!!document.fullscreenElement); document.addEventListener("fullscreenchange", h); return () => document.removeEventListener("fullscreenchange", h); }, []);
+  const toggleFull = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* not allowed here; the page still works */ } };
+
+  const idx = steps.findIndex((s) => s.id === currentId);
+  const step = idx >= 0 ? steps[idx] : null;
+  const total = steps.length;
+  const done = steps.filter((s) => isDone(build.results[s.id])).length;
+  const projectHref = `/projects/${build.project.id}`;
+
+  const go = useCallback((id: string) => {
+    setCurrentId(id);
+    window.history.replaceState(null, "", `?step=${id}`);
+    if (build.runId) void moveCursor(build.runId, id);
+  }, [build.runId]);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || idx < 0) return;
+      if (e.key === "ArrowRight" && idx < total - 1) { e.preventDefault(); go(steps[idx + 1].id); }
+      if (e.key === "ArrowLeft" && idx > 0) { e.preventDefault(); go(steps[idx - 1].id); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [idx, total, steps, go]);
+
+  if (total === 0) return (
+    <div className="ws"><div className="ws-body"><h1>No steps yet</h1><p className="lede">Add the first step, then come back.</p><Link className="btn btn-primary ws-big" href={`${projectHref}/build?new=1`}>Add first step</Link><Link href={projectHref}>Back to project</Link></div></div>
+  );
+  if (!build.runId) return (
+    <div className="ws"><div className="ws-body">
+      <h1>{build.project.name}</h1>
+      <p className="lede">{total} steps. Starting a build keeps track of what you finish.</p>
+      <button type="button" className="btn btn-primary ws-big" disabled={start.pending} onClick={() => start.run(() => startBuildRun(build.project.id), () => router.refresh())}>{start.pending ? "Starting…" : "Start build"}</button>
+      <ErrorLine error={start.error} />
+      <Link href={projectHref}>Back to project</Link>
+    </div></div>
+  );
+  if (!step) return null;
+
+  return (
+    <div className="ws">
+      <header className="ws-bar">
+        <Link className="btn btn-sm" href={projectHref}>Exit</Link>
+        <div className="grow"><strong>{build.project.name}</strong><div className="hint">Step {idx + 1} of {total} · {done} done</div></div>
+        <div style={{ width: 160 }}><Meter done={done} total={total} label="Build progress" /></div>
+        <button type="button" className="btn btn-sm" onClick={toggleFull} aria-pressed={full}>{full ? "Leave full screen" : "Full screen"}</button>
+      </header>
+      <StepView key={step.id} build={build} step={step} idx={idx} total={total} steps={steps} go={go} />
+    </div>
+  );
+}
+
+function StepView({ build, step, idx, total, steps, go }: { build: BuildData; step: BuildStep; idx: number; total: number; steps: BuildStep[]; go: (id: string) => void }) {
+  const router = useRouter();
+  const runId = build.runId as string;
+  const result = build.results[step.id];
+  const [checks, setChecks] = useState<Record<string, boolean>>(result?.checks ?? {});
+  const [readings, setReadings] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(result?.readings ?? {}).map(([k, v]) => [k, v?.value ?? ""])));
+  const [sync, setSync] = useState<Sync>("saved");
+  const latest = useRef({ checks, readings });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const complete = useRun();
+  const reopen = useRun();
+  const [blockedBy, setBlockedBy] = useState<string | null>(null);
+  const [skipping, setSkipping] = useState(false);
+  const [skipWhy, setSkipWhy] = useState("");
+  const [issue, setIssue] = useState(false);
+  const [issueText, setIssueText] = useState("");
+  const [issueBlock, setIssueBlock] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const side = useRun();
+  const res = useMemo(() => new Map(build.resources.map((r) => [r.id, r])), [build.resources]);
+  const finished = isDone(result);
+  const needsReview = result?.status === "done" && result.source === "v2" && result.stepRevision < step.revision;
+  const prereq = step.requires.map((id) => steps.find((s) => s.id === id)).filter((s): s is BuildStep => !!s && !isDone(build.results[s.id]));
+  const issues = build.notes[step.id]?.issues ?? 0;
+  const phase = build.groups.find((g) => g.id === step.groupId) ?? null;
+
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    setSync("saving");
+    const { checks: c, readings: r } = latest.current;
+    const payload: Record<string, { value: string } | null> = {};
+    for (const [k, v] of Object.entries(r)) payload[k] = v.trim() === "" ? null : { value: v.trim() };
+    try {
+      const out = await saveProgress(runId, step.id, c, payload);
+      setSync(out.ok ? "saved" : "failed");
+      return out.ok;
+    } catch {
+      // Offline or the server could not be reached: keep everything on screen and let the person retry.
+      setSync("failed");
+      return false;
+    }
+  }, [runId, step.id]);
+  const schedule = () => { setSync("saving"); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => { void flush(); }, 500); };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const tick = (id: string, v: boolean) => { const c = { ...checks, [id]: v }; setChecks(c); latest.current = { ...latest.current, checks: c }; if (timer.current) clearTimeout(timer.current); void flush(); };
+  const read = (id: string, v: string) => { const r = { ...readings, [id]: v }; setReadings(r); latest.current = { ...latest.current, readings: r }; schedule(); };
+
+  async function finish(skipReason?: string) {
+    setBlockedBy(null);
+    complete.setError(null);
+    if (!skipReason && !(await flush())) { complete.setError("Your latest ticks and readings could not be saved. Tap Retry next to “Not saved”, then try again."); return; }
+    complete.run(async () => {
+      const r = await completeStep(runId, step.id, skipReason);
+      if (!r.ok) { if (r.blockedBy) setBlockedBy(r.blockedBy); return r; }
+      return r;
+    }, (d) => { setSkipping(false); setSkipWhy(""); router.refresh(); if (d?.next) go(d.next); });
+  }
+
+  const warnings = step.blocks.filter((b) => b.type === "warning");
+  const rest = step.blocks.filter((b) => b.type !== "warning");
+  const partKinds = ["part", "tool", "component", "board"];
+  const partsAndTools = rest.filter((b) => b.type === "resource" && b.resourceId && partKinds.includes(res.get(b.resourceId)?.kind ?? ""));
+  const body = rest.filter((b) => !partsAndTools.includes(b));
+  let actionNo = 0;
+
+  return (
+    <>
+      <div className="ws-body">
+        <div className="row">
+          {finished && <span className="badge badge-ok">{result?.status === "skipped" ? "Skipped" : "Done"}</span>}
+          {step.optional && <span className="badge badge-type">Optional</span>}
+          {needsReview && <span className="bl-flag">Review needed: changed after you finished it</span>}
+          {issues > 0 && <span className="bl-flag">{issues} issue{issues === 1 ? "" : "s"} reported</span>}
+          {result?.status === "blocked" && <span className="bl-flag">Blocked: {result.blockedReason}</span>}
+        </div>
+        <h1>{step.title}</h1>
+        {phase && (phase.criteria || phase.dependsOn.length > 0) && (
+          <p className="hint prewrap" aria-label="Phase">
+            {phase.name}{phase.dependsOn.length > 0 ? ` · waits on ${phase.dependsOn.map((d) => `${build.groups.find((g) => g.id === d)?.name ?? "a removed phase"}`).join(", ")}` : ""}{phase.criteria ? `\nFinished when: ${phase.criteria}` : ""}
+          </p>
+        )}
+        {step.instructions && <p className="ws-action prewrap">{step.instructions}</p>}
+
+        {prereq.length > 0 && (
+          <div className="ws-warn" role="alert">Blocked until you finish: {prereq.map((p, i) => <span key={p.id}>{i > 0 ? ", " : ""}<button type="button" className="btn btn-sm" onClick={() => go(p.id)}>{p.title}</button></span>)}</div>
+        )}
+        {warnings.map((w) => <div key={w.id} className="ws-warn" role="note"><strong>Warning. </strong>{w.text}</div>)}
+
+        {partsAndTools.length > 0 && (
+          <section aria-label="Parts and tools" className="stack"><h2>Parts and tools</h2>
+            {partsAndTools.map((b) => { const r = res.get(b.resourceId!)!; return <div key={b.id} className="ws-ref"><strong>{r.title}</strong><span className="badge badge-type">{r.kind}</span>{b.quantity != null && <span>× {b.quantity}</span>}{b.text && <span className="hint">{b.text}</span>}</div>; })}
+          </section>
+        )}
+
+        <section className="stack" aria-label="Instructions">
+          {body.map((b) => {
+            if (b.type === "action") { actionNo++; return <div key={b.id} className="ws-action"><strong>{actionNo}.</strong> {b.text}</div>; }
+            if (b.type === "resource" || b.type === "media") {
+              const r = b.resourceId ? res.get(b.resourceId) : undefined;
+              const loc = b.locator ? describeLocator(parseLocator(b.locator)) : "";
+              return (
+                <div key={b.id} className="ws-ref">
+                  <strong>{r?.title ?? "Missing resource"}</strong>{r && <span className="badge badge-type">{r.kind}</span>}{loc && <span>{loc}</span>}
+                  {r?.kind === "code" && <Link className="btn btn-sm" href={`/projects/${build.project.id}/code/${r.id}?from=${step.id}${b.locator ? `&loc=${encodeURIComponent(b.locator)}` : ""}`}>Open code</Link>}
+                  {r?.url && <a className="btn btn-sm" href={r.url} target="_blank" rel="noreferrer noopener">Open</a>}
+                  {r && r.currentRevision === 0 && (r.kind === "code" || r.kind === "file") && <span className="bl-flag">File missing</span>}
+                  {b.text && <span className="hint" style={{ flexBasis: "100%" }}>{b.text}</span>}
+                </div>
+              );
+            }
+            if (b.type === "troubleshooting") return <details key={b.id} className="ws-ref"><summary>Troubleshooting</summary><p className="prewrap">{b.text}</p></details>;
+            return <p key={b.id} className="prewrap" style={{ fontSize: 18 }}>{b.text}</p>;
+          })}
+        </section>
+
+        {step.checks.length > 0 && (
+          <section className="stack" aria-label="Checks"><h2>Checks</h2>
+            {step.checks.map((c) => c.kind === "reading" ? (
+              <div key={c.id} className="ws-check" style={{ cursor: "default", flexWrap: "wrap" }}>
+                <label htmlFor={`rd-${c.id}`} style={{ flex: 1, minWidth: 180 }}>{c.text}{c.required ? " *" : ""}{(c.min != null || c.max != null) && <span className="hint"> ({c.min ?? "…"} to {c.max ?? "…"} {c.unit ?? ""})</span>}</label>
+                <input id={`rd-${c.id}`} className="input" style={{ width: 140, fontSize: 20, minHeight: 52 }} inputMode="decimal" value={readings[c.id] ?? ""} onChange={(e) => read(c.id, e.target.value)} onBlur={() => void flush()} /> <span>{c.unit}</span>
+              </div>
+            ) : (
+              <label key={c.id} className="ws-check"><input type="checkbox" checked={!!checks[c.id]} onChange={(e) => tick(c.id, e.target.checked)} /> <span>{c.text}{c.required ? " *" : ""}</span></label>
+            ))}
+            <div className={`ws-sync ${sync === "failed" ? "bad" : ""}`} role="status">
+              {sync === "saved" && "Saved"}{sync === "saving" && "Saving…"}
+              {sync === "failed" && <>Not saved. Your entries are still here. <button type="button" className="btn btn-sm" onClick={() => void flush()}>Retry</button></>}
+            </div>
+          </section>
+        )}
+        {step.notes && <p className="hint prewrap">{step.notes}</p>}
+        <ErrorLine error={complete.error ?? reopen.error ?? side.error} />
+        {blockedBy && <button type="button" className="btn" onClick={() => go(blockedBy)}>Go to the step it is waiting for</button>}
+        <div className="row">
+          <button type="button" className="btn" onClick={() => setIssue(true)}>Report issue</button>
+          <button type="button" className="btn" onClick={() => setNoteOpen(true)}>Add note</button>
+          <Link className="btn btn-ghost" href={`/projects/${build.project.id}/build?step=${step.id}`}>Edit this step</Link>
+        </div>
+        <p className="bl-kbd">Left and right arrow keys move between steps (not while typing).</p>
+      </div>
+
+      <footer className="ws-foot">
+        <button type="button" className="btn ws-big" disabled={idx === 0} onClick={() => go(steps[idx - 1].id)}>Previous</button>
+        <button type="button" className="btn ws-big" disabled={idx === total - 1} onClick={() => go(steps[idx + 1].id)}>Next</button>
+        {finished ? (
+          <button type="button" className="btn ws-big" disabled={reopen.pending} onClick={() => reopen.run(() => reopenStep(runId, step.id), () => router.refresh())}>{needsReview ? "Reopen to review" : "Reopen"}</button>
+        ) : (
+          <>
+            {step.optional && <button type="button" className="btn ws-big" disabled={complete.pending} onClick={() => setSkipping(true)}>Skip</button>}
+            <button type="button" className="btn btn-primary ws-big" disabled={complete.pending} onClick={() => void finish()}>{complete.pending ? "Saving…" : idx === total - 1 ? "Complete" : "Complete & continue"}</button>
+          </>
+        )}
+      </footer>
+
+      <Modal open={skipping} onClose={() => setSkipping(false)} title="Skip this step">
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); void finish(skipWhy); }}>
+          <div className="field"><label htmlFor="skip-why">Why are you skipping it?</label><input id="skip-why" className="input" value={skipWhy} onChange={(e) => setSkipWhy(e.target.value)} maxLength={500} autoFocus /></div>
+          <div className="row"><button className="btn btn-primary" disabled={!skipWhy.trim() || complete.pending}>Skip and continue</button><button type="button" className="btn" onClick={() => setSkipping(false)}>Cancel</button></div>
+        </form>
+      </Modal>
+      <Modal open={issue} onClose={() => setIssue(false)} title="Report an issue">
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); side.run(() => reportIssue(runId, step.id, issueText, issueBlock), () => { setIssue(false); setIssueText(""); setIssueBlock(false); router.refresh(); }); }}>
+          <div className="field"><label htmlFor="iss">What went wrong?</label><textarea id="iss" className="textarea" rows={4} value={issueText} onChange={(e) => setIssueText(e.target.value)} autoFocus /></div>
+          <label className="inline-check"><input type="checkbox" checked={issueBlock} onChange={(e) => setIssueBlock(e.target.checked)} /> Mark this step as blocked</label>
+          <div className="row"><button className="btn btn-primary" disabled={!issueText.trim() || side.pending}>Report</button><button type="button" className="btn" onClick={() => setIssue(false)}>Cancel</button></div>
+        </form>
+      </Modal>
+      <Modal open={noteOpen} onClose={() => setNoteOpen(false)} title="Add a note">
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); side.run(() => addNote(runId, step.id, noteText), () => { setNoteOpen(false); setNoteText(""); router.refresh(); }); }}>
+          <div className="field"><label htmlFor="nt">Note</label><textarea id="nt" className="textarea" rows={4} value={noteText} onChange={(e) => setNoteText(e.target.value)} autoFocus /></div>
+          <div className="row"><button className="btn btn-primary" disabled={!noteText.trim() || side.pending}>Save note</button><button type="button" className="btn" onClick={() => setNoteOpen(false)}>Cancel</button></div>
+        </form>
+      </Modal>
+    </>
+  );
+}

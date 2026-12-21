@@ -14,7 +14,7 @@ import { CONDITION_LABEL, TEST_STATUS_BADGE, TEST_STATUS_LABEL, type Category, t
 import type { ElecLinks } from "@/lib/elec-links";
 import { createClient } from "@/lib/supabase/server";
 
-// One implementation, shared by classic Component Inventory and the 2.0 Components tab. `id` must already be a valid uuid.
+// The Components tab inventory. `id` must already be a valid uuid.
 export default async function ComponentView({ id, links }: { id: string; links: ElecLinks }) {
   const supabase = await createClient();
   const { data: c } = await supabase.from("electronic_components").select("*").eq("id", id).maybeSingle();

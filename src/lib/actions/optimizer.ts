@@ -33,7 +33,7 @@ const num = (label: string, max: number, places: number, int = false) =>
   });
 
 function refresh(projectId?: string) {
-  if (projectId) { revalidatePath(`/projects/${projectId}/optimizer`); revalidatePath(`/projects/${projectId}`); revalidatePath("/v2/projects/[id]", "layout"); }
+  if (projectId) { revalidatePath(`/projects/${projectId}/optimizer`); revalidatePath(`/projects/${projectId}`); revalidatePath("/projects/[id]", "layout"); }
 }
 
 /* ------------------------------------------------------------------ stock */

@@ -7,7 +7,7 @@ import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";
 
 // Two distinct confirmations (are you sure, then type the name). Archiving hides the component but keeps its stock and test history.
-export default function ArchiveComponentButton({ id, name, archived , listHref = "/electronics/inventory" }: { id: string; name: string; archived: boolean ; listHref?: string }) {
+export default function ArchiveComponentButton({ id, name, archived , listHref }: { id: string; name: string; archived: boolean ; listHref: string }) {
   const router = useRouter();
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [typed, setTyped] = useState("");

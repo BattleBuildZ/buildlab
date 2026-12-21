@@ -18,9 +18,7 @@ const missing = (e: { code?: string; message?: string } | null) => Boolean(e && 
 const bad = (e: { code?: string; message?: string }) => (missing(e) ? SETUP : e.message ?? "The change was not saved.");
 
 function refresh(projectId: string) {
-  revalidatePath(`/electronics/projects/${projectId}`);
-  revalidatePath(`/electronics/projects`);
-  revalidatePath(`/v2/projects/${projectId}/wiring`); // the same editor is the Wiring tab in 2.0
+  revalidatePath(`/projects/${projectId}/wiring`);
 }
 
 type Db = Awaited<ReturnType<typeof createClient>>;

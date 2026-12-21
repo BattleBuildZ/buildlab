@@ -6,7 +6,7 @@ import { dimsOf } from "@/lib/design/dims";
 import { profileProblem } from "@/lib/design/sketch";
 import { BODY_KIND_LABEL, COMBINE_LABEL, MAX_DIM, MAX_POS, MAX_SCALE, METHODS, METHOD_LABEL, MIN_SCALE, methodOf, round3, type Body, type CombineOp, type Method, type Vec } from "@/lib/design/types";
 import { lenText } from "@/lib/design/units";
-import { mmToInDisplay } from "@/lib/model/types";
+import { mmToInDisplay } from "@/lib/design/units";
 import LenField from "./LenField";
 import type { DesignEditor } from "./useDesignEditor";
 

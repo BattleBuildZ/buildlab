@@ -146,8 +146,8 @@ function Form({ target, procedure, onClose, historyBase }: { target: RunTarget; 
   );
 }
 
-// historyBase is where "View the run" goes: classic Test History by default, or the Testing tab in 2.0.
-export function RunTestButton({ target, procedure, label = "Run test", primary, historyBase = "/electronics/history" }: { target: RunTarget; procedure: RunProcedure; label?: string; primary?: boolean; historyBase?: string }) {
+// historyBase is where "View the run" goes: the project's Testing history.
+export function RunTestButton({ target, procedure, label = "Run test", primary, historyBase }: { target: RunTarget; procedure: RunProcedure; label?: string; primary?: boolean; historyBase: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -160,7 +160,7 @@ export function RunTestButton({ target, procedure, label = "Run test", primary, 
 }
 
 // For a procedure that is not tied to one component: pick which component is being tested.
-export function RunTestPicker({ targets, procedure, label = "Run test", historyBase = "/electronics/history" }: { targets: RunTarget[]; procedure: RunProcedure; label?: string; historyBase?: string }) {
+export function RunTestPicker({ targets, procedure, label = "Run test", historyBase }: { targets: RunTarget[]; procedure: RunProcedure; label?: string; historyBase: string }) {
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
   const target = targets.find((t) => t.id === pick) ?? null;

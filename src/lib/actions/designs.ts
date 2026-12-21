@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { cutDims } from "@/lib/design/cutlist";
 import { designSchema, emptyDesign, methodOf, round3, type Body } from "@/lib/design/types";
-import { checkMesh, parseStl } from "@/lib/model/geometry";
+import { checkMesh, parseStl } from "@/lib/design/stl";
 import type { ActionResult } from "@/lib/result";
 import { BUCKET, assetMeta, ownsProject, registerAsset, removeObjects, userId, type Supa } from "@/lib/server/assets";
 import { createClient } from "@/lib/supabase/server";
@@ -17,10 +17,8 @@ const isMissing = (e: { code?: string; message?: string } | null) => Boolean(e &
 const nameSchema = z.string().trim().min(1, "Give the design a name.").max(160, "Use 160 characters or fewer.");
 const CONFLICT = "Another update was running at the same time. Nothing was lost; open the preview again and retry.";
 
-function refresh(designId?: string) {
-  revalidatePath("/tools/designs");
-  revalidatePath("/v2/projects/[id]", "layout"); // the 2.0 Design tab shows the same rows
-  if (designId) revalidatePath(`/tools/designs/${designId}`);
+function refresh() {
+  revalidatePath("/projects/[id]", "layout");
 }
 
 /* ------------------------------------------------------------------ create, rename, save, copy, delete */
@@ -44,7 +42,7 @@ export async function renameDesign(designId: string, name: string): Promise<Acti
   const { data, error } = await supabase.from("designs").update({ name: n.data }).eq("id", designId).select("name");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || data![0].name !== n.data) return fail("The new name was not saved.");
-  refresh(designId);
+  refresh();
   return { ok: true };
 }
 
@@ -104,8 +102,8 @@ export async function attachDesign(designId: string, projectId: string | null): 
   const { data, error } = await supabase.from("designs").update({ project_id: projectId }).eq("id", designId).select("project_id");
   if (error) return fail(error.message);
   if ((data ?? []).length !== 1 || (data![0].project_id ?? null) !== projectId) return fail("The design was not attached.");
-  refresh(designId);
-  if (projectId) { revalidatePath(`/projects/${projectId}`); revalidatePath("/v2/projects/[id]", "layout"); }
+  refresh();
+  if (projectId) { revalidatePath(`/projects/${projectId}`); revalidatePath("/projects/[id]", "layout"); }
   return { ok: true, data: { projectId } };
 }
 
@@ -289,7 +287,7 @@ async function sendInner(supabase: Supa, designId: string, expectedRevision: num
   await removeObjects(supabase, stray.flatMap((s) => [s.storage_path, s.display_path]));
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", design.projectId);
   revalidatePath(`/projects/${design.projectId}`);
-  revalidatePath("/v2/projects/[id]", "layout");
+  revalidatePath("/projects/[id]", "layout");
   revalidatePath("/projects");
   revalidatePath("/");
   return { ok: true, data: { added, changed, files, flagged } };
@@ -414,7 +412,7 @@ export async function sendDesignCutList(designId: string, expectedRevision: numb
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", projectId);
   revalidatePath(`/projects/${projectId}`);
   revalidatePath(`/projects/${projectId}/cut-sheet`);
-  revalidatePath("/v2/projects/[id]", "layout");
+  revalidatePath("/projects/[id]", "layout");
   revalidatePath("/projects");
   revalidatePath("/");
   return { ok: true, data: { added, changed, kept, flagged } };

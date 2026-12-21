@@ -159,7 +159,7 @@ function FileRow({ projectId, file, generated }: { projectId: string; file: Prin
       <span className="check-main" style={{ cursor: "default" }}>
         <span>
           <b>{name}</b>
-          <span className="hint block">{file.kind === "upload" ? `${generated ? "Generated from the 3D model" : "Uploaded"} · ${fmtBytes(file.project_assets?.size_bytes)}` : "Link"}</span>
+          <span className="hint block">{file.kind === "upload" ? `${generated ? "Generated from the 3D design" : "Uploaded"} · ${fmtBytes(file.project_assets?.size_bytes)}` : "Link"}</span>
         </span>
       </span>
       <span className="row">
@@ -175,7 +175,7 @@ function FileRow({ projectId, file, generated }: { projectId: string; file: Prin
   );
 }
 
-function PartCard({ projectId, part, cutItems, modelNote, generatedFiles, source }: { projectId: string; part: PrintPart; cutItems: CutItem[]; modelNote?: string; generatedFiles: Set<string>; source: "model" | "design" | null }) {
+function PartCard({ projectId, part, cutItems, note, generatedFiles, fromDesign }: { projectId: string; part: PrintPart; cutItems: CutItem[]; note?: string; generatedFiles: Set<string>; fromDesign: boolean }) {
   const toggle = useRun();
   const del = useRun();
   const [editing, setEditing] = useState(false);
@@ -190,7 +190,7 @@ function PartCard({ projectId, part, cutItems, modelNote, generatedFiles, source
           <input type="checkbox" checked={isDone} disabled={toggle.pending} onChange={(e) => toggle.run(() => setPrintPartDone(projectId, part.id, e.target.checked))} aria-label={`${part.name} printed`} />
           <span>
             <b>{part.name}{part.quantity ? ` ×${part.quantity}` : ""}</b>
-            <span className="hint block">{isDone ? "Printed" : "Not printed yet"}{specs.length ? ` · ${specs.join(" · ")}` : ""}{source === "model" ? " · from 3D model" : source === "design" ? " · from a 3D design" : ""}</span>
+            <span className="hint block">{isDone ? "Printed" : "Not printed yet"}{specs.length ? ` · ${specs.join(" · ")}` : ""}{fromDesign ? " · from a 3D design" : ""}</span>
           </span>
         </label>
         <span className="row no-print">
@@ -199,7 +199,7 @@ function PartCard({ projectId, part, cutItems, modelNote, generatedFiles, source
           <ConfirmDelete label="Delete part" what={`${part.name}${part.print_files.some((f) => f.kind === "upload") ? " and its uploaded files" : ""}`} pending={del.pending} onConfirm={() => del.run(() => deletePrintPart(projectId, part.id))} />
         </span>
       </div>
-      {modelNote && <p className="notice">{modelNote}</p>}
+      {note && <p className="notice">{note}</p>}
       {part.notes && <p className="cut-note prewrap">{part.notes}</p>}
       {linked.length > 0 && <div className="chips" aria-label="Linked cut pieces">{linked.map((n) => <span key={n} className="chip">{n}</span>)}</div>}
       {part.print_files.length > 0 ? (
@@ -220,10 +220,9 @@ function PartCard({ projectId, part, cutItems, modelNote, generatedFiles, source
   );
 }
 
-export default function PrintSection({ projectId, parts, cutItems, modelInfo }: { projectId: string; parts: PrintPart[]; cutItems: CutItem[]; modelInfo?: { partIds: string[]; designPartIds?: string[]; notes: Record<string, string>; generatedFileIds: string[] } }) {
-  const fromModel = new Set(modelInfo?.partIds ?? []);
-  const fromDesign = new Set(modelInfo?.designPartIds ?? []);
-  const generated = new Set(modelInfo?.generatedFileIds ?? []);
+export default function PrintSection({ projectId, parts, cutItems, designInfo }: { projectId: string; parts: PrintPart[]; cutItems: CutItem[]; designInfo?: { designPartIds: string[]; notes: Record<string, string>; generatedFileIds: string[] } }) {
+  const fromDesign = new Set(designInfo?.designPartIds ?? []);
+  const generated = new Set(designInfo?.generatedFileIds ?? []);
   const [adding, setAdding] = useState(false);
   const done = parts.filter((p) => p.completed_at).length;
   const ordered = [...parts].sort((a, b) => a.sort_order - b.sort_order);
@@ -243,7 +242,7 @@ export default function PrintSection({ projectId, parts, cutItems, modelInfo }: 
           <span className="hint" aria-live="polite">{done} of {parts.length} parts printed</span>
           <Meter done={done} total={parts.length} label="Print progress" />
           <ul className="stack" style={{ padding: 0, margin: 0 }}>
-            {ordered.map((p) => <PartCard key={p.id} projectId={projectId} part={p} cutItems={cutItems} modelNote={modelInfo?.notes[p.id]} generatedFiles={generated} source={fromModel.has(p.id) ? "model" : fromDesign.has(p.id) ? "design" : null} />)}
+            {ordered.map((p) => <PartCard key={p.id} projectId={projectId} part={p} cutItems={cutItems} note={designInfo?.notes[p.id]} generatedFiles={generated} fromDesign={fromDesign.has(p.id)} />)}
           </ul>
         </>
       )}

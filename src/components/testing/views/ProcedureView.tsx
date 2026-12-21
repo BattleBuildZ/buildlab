@@ -9,7 +9,7 @@ import type { TestLinks } from "@/lib/testing-links";
 import { fmtRange, type ProcedureDef } from "@/lib/testing";
 import { createClient } from "@/lib/supabase/server";
 
-// One implementation, shared by classic Test Bench and the 2.0 Testing tab. `id` must already be a valid uuid.
+// The Testing tab's procedure view. `id` must already be a valid uuid.
 export default async function ProcedureView({ id, links }: { id: string; links: TestLinks }) {
   const supabase = await createClient();
   const { data: proc } = await supabase.from("test_procedures").select("id,name,component_id,supported_variant,current_version_id,archived_at").eq("id", id).maybeSingle();
