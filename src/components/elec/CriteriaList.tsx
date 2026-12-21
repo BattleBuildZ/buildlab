@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addCriterion, deleteCriterion, setCriterion } from "@/app/(app)/electronics/projects/actions";
+import { addCriterion, deleteCriterion, setCriterion } from "@/lib/actions/elec-projects";
 import { ErrorLine, useRun } from "../project/ui";
 
 export type Criterion = { id: string; text: string; met: boolean };

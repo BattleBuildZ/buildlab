@@ -1,7 +1,7 @@
 "use client";
 
-import { setStepDone } from "@/app/(app)/projects/[id]/actions";
-import { setPrintPartDone } from "@/app/(app)/projects/[id]/actions-files";
+import { setStepDone } from "@/lib/actions/project";
+import { setPrintPartDone } from "@/lib/actions/project-files";
 import { ErrorLine, Meter, useRun } from "../project/ui";
 
 export type StepView = { id: string; title: string; instructions: string | null; done: boolean; phase: string | null };

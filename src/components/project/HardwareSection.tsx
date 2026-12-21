@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { addHardware, deleteHardware, setHardwareReady, updateHardware } from "@/app/(app)/projects/[id]/actions";
-import { deletePart, setPartStatus } from "@/app/(app)/projects/[id]/modules/actions";
+import { addHardware, deleteHardware, setHardwareReady, updateHardware } from "@/lib/actions/project";
+import { deletePart, setPartStatus } from "@/lib/actions/modules";
 import { findDuplicates, normName, type Dup, type HwLine, type PartLineIn } from "@/lib/hardware/unified";
 import { partLine } from "@/lib/modules/budget";
 import { PART_STATUS_LABEL } from "@/lib/modules/types";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { setHardwareReady, setStepDone } from "@/app/(app)/projects/[id]/actions";
+import { setHardwareReady, setStepDone } from "@/lib/actions/project";
 import { cutCount, hardwareCount, overall, stepCount, type Count } from "@/lib/progress";
 import type { CutItem, Hardware, Phase, Step } from "@/lib/project-types";
 import { FABRICATION_BADGE, FABRICATION_LABEL, STATUS_LABEL, type FabricationType } from "@/lib/fabrication";

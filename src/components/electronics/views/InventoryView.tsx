@@ -1,3 +1,4 @@
+import { AddLocationButton } from "@/components/electronics/LocationForm";
 import Link from "next/link";
 import AddComponentButton from "@/components/electronics/AddComponentButton";
 import CsvImport from "@/components/electronics/CsvImport";
@@ -58,6 +59,7 @@ export default async function InventoryView({ sp, links }: { sp: Record<string, 
           <CsvImport />
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download, not a page */}
           <a className="btn" href="/electronics/inventory/export?type=components">Export CSV</a>
+          {links.embedded && <AddLocationButton locations={locations} />}
           <AddComponentButton categories={categories} locations={locations} itemBase={links.item} />
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { deleteMeasurement, saveMeasurement } from "@/app/(app)/projects/[id]/modules/actions";
+import { deleteMeasurement, saveMeasurement } from "@/lib/actions/modules";
 import { inToMm, mmToIn } from "@/lib/convert";
 import { liftTravel } from "@/lib/modules/lift";
 import { MEASURE_KINDS, MEASURE_KIND_LABEL, MEASURE_STATUSES, MEASURE_STATUS_BADGE, MEASURE_STATUS_LABEL, type MeasureKind, type MeasureStatus } from "@/lib/modules/types";

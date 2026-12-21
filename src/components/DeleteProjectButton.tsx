@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteProject } from "@/app/(app)/actions";
+import { deleteProject } from "@/lib/actions/app";
 import Modal from "./Modal";
 
 // Two distinct confirmations: (1) are you sure, (2) type the project name. Success is only shown after the

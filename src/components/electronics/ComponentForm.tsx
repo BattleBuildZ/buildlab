@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addCategory, saveComponent } from "@/app/(app)/electronics/actions";
+import { addCategory, saveComponent } from "@/lib/actions/electronics";
 import { COMMON_INTERFACES, CONDITIONS, CONDITION_LABEL, type Category, type ComponentRow, type Location } from "@/lib/electronics";
 import { ErrorLine, useRun } from "../project/ui";
 

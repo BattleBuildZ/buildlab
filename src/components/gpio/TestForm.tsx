@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { recordPinTest } from "@/app/(app)/electronics/projects/gpio-actions";
+import { recordPinTest } from "@/lib/actions/gpio";
 import type { TestRow } from "@/lib/gpio/rows";
 import { ErrorLine, useRun } from "../project/ui";
 

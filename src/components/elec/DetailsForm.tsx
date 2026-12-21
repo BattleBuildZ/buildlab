@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { updateElectronicsDetails } from "@/app/(app)/electronics/projects/actions";
+import { updateElectronicsDetails } from "@/lib/actions/elec-projects";
 import { DEV_STATUSES, DEV_STATUS_LABEL, DIFFICULTIES, DIFFICULTY_LABEL, FIRMWARES, FIRMWARE_LABEL, PLATFORMS, PLATFORM_LABEL, TABS, TAB_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform, type Tab } from "@/lib/elec-project";
 import { ErrorLine, useRun } from "../project/ui";
 

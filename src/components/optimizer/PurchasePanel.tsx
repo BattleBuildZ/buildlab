@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { updatePurchase } from "@/app/(app)/projects/[id]/optimizer/actions";
+import { updatePurchase } from "@/lib/actions/optimizer";
 import { hardwareCash } from "@/lib/optimizer/cost";
 import { ErrorLine, useRun } from "../project/ui";
 import { money } from "./fmt";

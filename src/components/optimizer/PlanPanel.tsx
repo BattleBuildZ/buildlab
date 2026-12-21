@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { saveRun, saveSettings } from "@/app/(app)/projects/[id]/optimizer/actions";
+import { saveRun, saveSettings } from "@/lib/actions/optimizer";
 import { parseInch } from "@/lib/dimensions";
 import { compatible, optimize } from "@/lib/optimizer/linear";
 import { OBJECTIVE_LABEL, OFFERED_OBJECTIVES, MM_PER_IN, type Objective, type PartIn, type Plan, type Settings, type StockIn } from "@/lib/optimizer/types";

@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createElectronicsProject } from "@/app/(app)/electronics/projects/actions";
-import { createSmartWorkbench } from "@/app/(app)/electronics/projects/workshop-actions";
+import { createElectronicsProject } from "@/lib/actions/elec-projects";
+import { createSmartWorkbench } from "@/lib/actions/elec-workshop";
 import { DIFFICULTIES, DIFFICULTY_LABEL, FIRMWARES, FIRMWARE_LABEL, PLATFORMS, PLATFORM_LABEL, TEMPLATES, type Difficulty, type Firmware, type Platform } from "@/lib/elec-project";
 import { SMART_WORKBENCH, SMART_WORKBENCH_NAME } from "@/lib/modules/smart-workbench";
 import Modal from "../Modal";

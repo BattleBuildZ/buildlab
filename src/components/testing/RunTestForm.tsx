@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { recordTestRun } from "@/app/(app)/electronics/test-bench/actions";
+import { recordTestRun } from "@/lib/actions/test-bench";
 import { TEST_STATUS_LABEL } from "@/lib/electronics";
 import { fmtRange, judge, parseReading, type ProcedureDef } from "@/lib/testing";
 import Modal from "../Modal";

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { archiveComponent, restoreComponent } from "@/app/(app)/electronics/actions";
+import { archiveComponent, restoreComponent } from "@/lib/actions/electronics";
 import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";
 

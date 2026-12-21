@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { importComponents, type ImportReport } from "@/app/(app)/electronics/actions";
+import { importComponents, type ImportReport } from "@/lib/actions/electronics";
 import { COMPONENT_CSV_COLUMNS, parseCsv } from "@/lib/electronics";
 import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";

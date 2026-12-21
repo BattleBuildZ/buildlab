@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addExperiment } from "@/app/(app)/electronics/projects/actions";
+import { addExperiment } from "@/lib/actions/elec-projects";
 import { ErrorLine, useRun } from "../project/ui";
 
 export default function NewExperiment({ projectId }: { projectId: string }) {

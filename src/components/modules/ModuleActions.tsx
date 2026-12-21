@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addModule, deleteModule, updateModule } from "@/app/(app)/projects/[id]/modules/actions";
+import { addModule, deleteModule, updateModule } from "@/lib/actions/modules";
 import { MODULE_STATUSES, MODULE_STATUS_LABEL, type ModuleStatus } from "@/lib/modules/types";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, useRun } from "../project/ui";

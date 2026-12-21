@@ -15,7 +15,7 @@ import {
   previewPrintParts,
   type CutPreview,
   type PrintPreview,
-} from "@/app/(app)/projects/[id]/model-actions";
+} from "@/lib/actions/model";
 import { exportProblem, pieceTriangles, printableProblems, stlBinary, stlFilename } from "@/lib/model/geometry";
 import { groupPieces } from "@/lib/model/plan";
 import { zipStore } from "@/lib/model/zip";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addComponentFile, addComponentLink, deleteComponentAsset, getComponentFileUrl, setAssetVerified } from "@/app/(app)/electronics/actions";
+import { addComponentFile, addComponentLink, deleteComponentAsset, getComponentFileUrl, setAssetVerified } from "@/lib/actions/electronics";
 import { fmtBytes, IMAGE_MIME } from "@/lib/files";
 import { discardUpload, uploadProjectFile } from "@/lib/upload";
 import Modal from "../Modal";

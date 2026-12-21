@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Modal from "../Modal";
 import { ErrorLine } from "../project/ui";
 import { Status } from "@/components/workspace";
-import { applyDraftSteps, previewDraftSteps, type StepDraftPreview } from "@/app/(app)/projects/[id]/model-actions";
+import { applyDraftSteps, previewDraftSteps, type StepDraftPreview } from "@/lib/actions/model";
 
 type Pick = { title: string; instructions: string; on: boolean };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { deleteExperiment, saveExperiment } from "@/app/(app)/electronics/projects/actions";
+import { deleteExperiment, saveExperiment } from "@/lib/actions/elec-projects";
 import { EXPERIMENT_STATUSES, EXPERIMENT_STATUS_BADGE, EXPERIMENT_STATUS_LABEL, type ExperimentStatus, type Step } from "@/lib/elec-project";
 import { ErrorLine, useRun } from "../project/ui";
 

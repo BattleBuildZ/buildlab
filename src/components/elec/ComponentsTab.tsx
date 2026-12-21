@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { removeProjectComponent, setProjectComponent } from "@/app/(app)/electronics/projects/actions";
+import { removeProjectComponent, setProjectComponent } from "@/lib/actions/elec-projects";
 import { toBuy } from "@/lib/elec-project";
 import { ErrorLine, useRun } from "../project/ui";
 

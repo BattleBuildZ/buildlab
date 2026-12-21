@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addProjectFile, deleteProjectFile, getFileUrl, setProjectPhoto } from "@/app/(app)/projects/[id]/actions-files";
+import { addProjectFile, deleteProjectFile, getFileUrl, setProjectPhoto } from "@/lib/actions/project-files";
 import { FILE_KIND_LABEL, fmtBytes, IMAGE_MIME } from "@/lib/files";
 import type { Asset } from "@/lib/project-types";
 import { discardUpload, uploadProjectFile } from "@/lib/upload";

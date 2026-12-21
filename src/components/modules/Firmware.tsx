@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addFirmwareVersion, createFirmware, deleteFirmware } from "@/app/(app)/projects/[id]/modules/actions";
+import { addFirmwareVersion, createFirmware, deleteFirmware } from "@/lib/actions/modules";
 import { FIRMWARE_KINDS, FIRMWARE_KIND_LABEL, type FirmwareKind } from "@/lib/modules/types";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, useRun } from "../project/ui";

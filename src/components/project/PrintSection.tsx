@@ -3,7 +3,7 @@
 import { useState } from "react";
 import {
   addPrintLink, addPrintUpload, deletePrintFile, deletePrintPart, getFileUrl, savePrintPart, setPrintPartDone,
-} from "@/app/(app)/projects/[id]/actions-files";
+} from "@/lib/actions/project-files";
 import { fmtBytes, PRINT_ACCEPT } from "@/lib/files";
 import type { CutItem, PrintFile, PrintPart } from "@/lib/project-types";
 import { discardUpload, uploadProjectFile } from "@/lib/upload";

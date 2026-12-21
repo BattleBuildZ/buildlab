@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { saveAssignment } from "@/app/(app)/electronics/projects/gpio-actions";
+import { saveAssignment } from "@/lib/actions/gpio";
 import { allPins, chipOf, type BoardDef } from "@/lib/gpio/boards";
 import { esphomeSupported, paramVisible, suggestTemplate, TEMPLATE_BY_ID, TEMPLATES, wiringSteps, type Param, type Vals } from "@/lib/gpio/parts";
 import { planPins, type ConnPlan } from "@/lib/gpio/recommend";

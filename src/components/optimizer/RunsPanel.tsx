@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { approveRun, deleteRun } from "@/app/(app)/projects/[id]/optimizer/actions";
+import { approveRun, deleteRun } from "@/lib/actions/optimizer";
 import { OBJECTIVE_LABEL, type Objective } from "@/lib/optimizer/types";
 import { ConfirmDelete, ErrorLine, useRun } from "../project/ui";
 import { money } from "./fmt";

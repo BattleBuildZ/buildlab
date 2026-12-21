@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { setProcedureArchived } from "@/app/(app)/electronics/test-bench/actions";
+import { setProcedureArchived } from "@/lib/actions/test-bench";
 import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";
 

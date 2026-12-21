@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveModel } from "@/app/(app)/projects/[id]/model-actions";
+import { saveModel } from "@/lib/actions/model";
 import type { SaveState } from "@/components/workspace";
 import { addPiece, canRedo, canUndo, commit, duplicatePiece, makePiece, redo, removePiece, rotateBy, startHistory, undo, updatePiece, type History } from "@/lib/model/ops";
 import { MAX_PIECES, type Method, type ModelDoc, type Piece, type Shape, type Vec } from "@/lib/model/types";

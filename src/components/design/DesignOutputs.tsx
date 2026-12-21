@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { attachDesign, previewDesignParts, sendDesignCutList, sendDesignParts, type DesignPartsPreview } from "@/app/(app)/tools/designs/actions";
+import { attachDesign, previewDesignParts, sendDesignCutList, sendDesignParts, type DesignPartsPreview } from "@/lib/actions/designs";
 import Modal from "@/components/Modal";
 import { evaluateDoc } from "@/lib/design/engine";
 import { objFile, outlineDxf, outlineSvg, polygonPaths, sketchPaths, threeMf, type NamedTris } from "@/lib/design/export";
@@ -34,7 +34,7 @@ async function sha(bytes: Uint8Array) {
 }
 
 // projectBase / instructionsPath let the 2.0 Design tab reuse this dialog with its own project addresses (classic defaults).
-export default function DesignOutputs({ ed, designId, designName, projects, initialProjectId, projectBase = "/projects", instructionsPath = "instructions" }: { ed: DesignEditor; designId: string; designName: string; projects: { id: string; name: string }[]; initialProjectId: string | null; projectBase?: string; instructionsPath?: string }) {
+export default function DesignOutputs({ ed, designId, designName, projects, initialProjectId, projectBase = "/projects", instructionsPath = "instructions", cutSheetPath = "cut-sheet" }: { ed: DesignEditor; designId: string; designName: string; projects: { id: string; name: string }[]; initialProjectId: string | null; projectBase?: string; instructionsPath?: string; cutSheetPath?: string }) {
   const router = useRouter();
   const [projectId, setProjectId] = useState<string | null>(initialProjectId);
   const [pick, setPick] = useState<string>(initialProjectId ?? "");
@@ -156,7 +156,7 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
         </div>
       </fieldset>
 
-      <CutListPart ed={ed} designId={designId} designName={designName} projectId={projectId} projectBase={projectBase} instructionsPath={instructionsPath} onNote={(n, e) => { setNote(n); setError(e); }} />
+      <CutListPart ed={ed} designId={designId} designName={designName} projectId={projectId} projectBase={projectBase} instructionsPath={instructionsPath} cutSheetPath={cutSheetPath} onNote={(n, e) => { setNote(n); setError(e); }} />
 
       {error ? <p className="error" role="alert" style={{ margin: 0 }}>{error}</p> : null}
       {note ? <p className="ws-in" role="status" style={{ margin: 0 }}>{note}</p> : null}
@@ -204,7 +204,7 @@ export default function DesignOutputs({ ed, designId, designName, projects, init
 
 /* ------------------------------------------------------------------ wood cut list */
 
-function CutListPart({ ed, designId, designName, projectId, projectBase, instructionsPath, onNote }: { ed: DesignEditor; designId: string; designName: string; projectId: string | null; projectBase: string; instructionsPath: string; onNote: (note: string | null, error: string | null) => void }) {
+function CutListPart({ ed, designId, designName, projectId, projectBase, instructionsPath, cutSheetPath, onNote }: { ed: DesignEditor; designId: string; designName: string; projectId: string | null; projectBase: string; instructionsPath: string; cutSheetPath: string; onNote: (note: string | null, error: string | null) => void }) {
   const { rows, problems } = cutRows(ed.doc, ed.evals);
   const ready = ed.engine === "ready" && ed.current;
   const [busy, setBusy] = useState(false);
@@ -234,7 +234,7 @@ function CutListPart({ ed, designId, designName, projectId, projectBase, instruc
       <div className="ws-actions" style={{ margin: 0 }}>
         <button type="button" className="ws-btn ws-btn-sm" disabled={rows.length === 0} onClick={() => { download(`${safe(designName)}-cut-list.csv`, cutCsv(rows), "text/csv"); onNote("Cut list exported. It has separate millimetre and inch columns, and sizes are along each part's own axes.", null); }}>Export cut list (CSV)</button>
         <button type="button" className="ws-btn ws-btn-primary ws-btn-sm" disabled={!projectId || !saved || busy || (rows.length === 0 && problems.length === 0)} onClick={() => void sendToProject()}>{busy ? "Sending…" : "Update the project cut list"}</button>
-        {projectId ? <Link className="ws-btn ws-btn-sm" href={`/projects/${projectId}/cut-sheet`}>Open the project cut sheet</Link> : null}
+        {projectId ? <Link className="ws-btn ws-btn-sm" href={`${projectBase}/${projectId}/${cutSheetPath}`}>Open the project cut sheet</Link> : null}
         {projectId ? <Link className="ws-btn ws-btn-sm" href={`${projectBase}/${projectId}/${instructionsPath}`}>Build instructions</Link> : null}
       </div>
     </fieldset>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { deleteItem, saveItem, setItemDone, setTestResult } from "@/app/(app)/projects/[id]/modules/actions";
+import { deleteItem, saveItem, setItemDone, setTestResult } from "@/lib/actions/modules";
 import { TEST_RESULTS, TEST_RESULT_BADGE, TEST_RESULT_LABEL, type ItemKind, type TestResult } from "@/lib/modules/types";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, Meter, useRun } from "../project/ui";

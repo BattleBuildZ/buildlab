@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { setStepDone } from "@/app/(app)/projects/[id]/actions";
+import { setStepDone } from "@/lib/actions/project";
 import { phaseStates, type PhaseState } from "@/lib/modules/phases";
 import Modal from "../Modal";
 import { ErrorLine, Meter, useRun } from "../project/ui";

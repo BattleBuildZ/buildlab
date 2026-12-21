@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { deletePart, savePart, setAllocation, setPartArchived, setPartOwned, setPartStatus } from "@/app/(app)/projects/[id]/modules/actions";
+import { deletePart, savePart, setAllocation, setPartArchived, setPartOwned, setPartStatus } from "@/lib/actions/modules";
 import { budget, money, moduleLines, packsToBuy, partLine, type PartCalc } from "@/lib/modules/budget";
 import { COMPAT_BADGE, COMPAT_LABEL, COMPAT_STATUSES, PART_STATUSES, PART_STATUS_LABEL, SHARING, SHARING_LABEL, SPEC_STATUSES, type CompatStatus, type PartStatus, type Sharing, type SpecStatus } from "@/lib/modules/types";
 import Modal from "../Modal";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { applyDustUpdate } from "@/app/(app)/projects/[id]/updates/actions";
+import { applyDustUpdate } from "@/lib/actions/updates";
 import { changes } from "@/lib/updates/reconcile";
 import type { ApplyReport, PlanView } from "@/lib/updates/plan-types";
 import { ErrorLine, useRun } from "../project/ui";

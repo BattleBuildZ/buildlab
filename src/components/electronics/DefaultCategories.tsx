@@ -1,6 +1,6 @@
 "use client";
 
-import { ensureDefaultCategories } from "@/app/(app)/electronics/actions";
+import { ensureDefaultCategories } from "@/lib/actions/electronics";
 import { ErrorLine, useRun } from "../project/ui";
 
 export default function DefaultCategories() {

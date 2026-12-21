@@ -2,7 +2,7 @@
 
 import "./gpio.css";
 import { useMemo, useState } from "react";
-import { addVacuumRequirements, deleteAssignment, setAssignmentStatus } from "@/app/(app)/electronics/projects/gpio-actions";
+import { addVacuumRequirements, deleteAssignment, setAssignmentStatus } from "@/lib/actions/gpio";
 import { allPins, chipOf, pinInfo, resolveBoard, type Header, type HeaderPin } from "@/lib/gpio/boards";
 import { FN_INFO, STATUS_BADGE, STATUS_LABEL } from "@/lib/gpio/functions";
 import { toAssign, type BoardRow, type CompOpt, type ExpOpt, type Row, type TestRow } from "@/lib/gpio/rows";

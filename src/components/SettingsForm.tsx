@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { saveSettings } from "@/app/(app)/settings/actions";
+import { saveSettings } from "@/lib/actions/settings";
 
 type Theme = "system" | "light" | "dark";
 

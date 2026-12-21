@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { deleteStock, saveStock, setStockActive } from "@/app/(app)/projects/[id]/optimizer/actions";
+import { deleteStock, saveStock, setStockActive } from "@/lib/actions/optimizer";
 import { fmtIn, fmtMm } from "@/lib/dimensions";
 import { equivalents } from "@/lib/optimizer/pricing";
 import { METHOD_LABEL, OFFERED_METHODS } from "@/lib/optimizer/types";

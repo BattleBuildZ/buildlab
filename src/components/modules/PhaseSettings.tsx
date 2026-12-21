@@ -1,6 +1,6 @@
 "use client";
 
-import { addPhaseDep, removePhaseDep, savePhaseCriteria } from "@/app/(app)/projects/[id]/modules/actions";
+import { addPhaseDep, removePhaseDep, savePhaseCriteria } from "@/lib/actions/modules";
 import { ErrorLine, useRun } from "../project/ui";
 
 export type PhaseRef = { id: string; name: string };

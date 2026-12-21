@@ -3,7 +3,7 @@
 import { useState } from "react";
 import {
   addPhase, deletePhase, deleteStep, movePhase, moveStep, renamePhase, saveStep, setStepDone,
-} from "@/app/(app)/projects/[id]/actions";
+} from "@/lib/actions/project";
 import type { Phase, Step } from "@/lib/project-types";
 import Modal from "../Modal";
 import StepsDraftDialog from "../model/StepsDraftDialog";

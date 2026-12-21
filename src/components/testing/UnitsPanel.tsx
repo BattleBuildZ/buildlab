@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addUnit, setUnitRetired } from "@/app/(app)/electronics/test-bench/actions";
+import { addUnit, setUnitRetired } from "@/lib/actions/test-bench";
 import { TEST_STATUS_BADGE, TEST_STATUS_LABEL } from "@/lib/electronics";
 import { ErrorLine, useRun } from "../project/ui";
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { createProject } from "@/app/(app)/actions";
+import { createProject } from "@/lib/actions/app";
 import { FABRICATION_LABEL, FABRICATION_TYPES, type FabricationType } from "@/lib/fabrication";
 import Modal from "./Modal";
 

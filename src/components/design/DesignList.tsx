@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createDesign, deleteDesign, duplicateDesign } from "@/app/(app)/tools/designs/actions";
+import { createDesign, deleteDesign, duplicateDesign } from "@/lib/actions/designs";
 import Modal from "@/components/Modal";
 
 export type DesignListItem = { id: string; name: string; project: string | null; projectId: string | null; updated: string };

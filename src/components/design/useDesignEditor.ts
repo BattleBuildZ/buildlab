@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { renameDesign, saveDesign } from "@/app/(app)/tools/designs/actions";
+import { renameDesign, saveDesign } from "@/lib/actions/designs";
 import type { SaveState } from "@/components/workspace";
 import { evaluateDoc, type BodyEval } from "@/lib/design/engine";
 import { checkMesh } from "@/lib/model/geometry";

@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   addAssembly, deleteAssembly, deleteCutItem, renameAssembly, saveCutItem, setCutUnits,
-} from "@/app/(app)/projects/[id]/actions";
+} from "@/lib/actions/project";
 import { fmtIn, fmtMm } from "@/lib/dimensions";
 import { FABRICATION_BADGE, FABRICATION_LABEL, FABRICATION_TYPES, type FabricationType } from "@/lib/fabrication";
 import type { Assembly, CutItem, CutUnit } from "@/lib/project-types";
@@ -307,7 +308,7 @@ function bySize(items: CutItem[]): SizeGroup[] {
 
 /* -------------------------------------------------------------- section */
 
-export default function CutListSection({ projectId, assemblies, items, modelItemIds = [], optimizerHref }: { projectId: string; assemblies: Assembly[]; items: CutItem[]; modelItemIds?: string[]; optimizerHref?: string }) {
+export default function CutListSection({ projectId, assemblies, items, modelItemIds = [], optimizerHref, printHref }: { projectId: string; assemblies: Assembly[]; items: CutItem[]; modelItemIds?: string[]; printHref?: string; optimizerHref?: string }) {
   const fromModel = useMemo(() => new Set(modelItemIds), [modelItemIds]);
   const [view, setView] = useState<"group" | "size">("group");
   const [remaining, setRemaining] = useState(false);
@@ -347,7 +348,7 @@ export default function CutListSection({ projectId, assemblies, items, modelItem
             <label className="inline-check">
               <input type="checkbox" checked={remaining} onChange={(e) => setRemaining(e.target.checked)} /> Show only pieces still to cut
             </label>
-            <button type="button" className="btn btn-sm" onClick={() => window.print()}>Print</button>
+            {printHref ? <Link className="btn btn-sm" href={printHref}>Print cut sheet</Link> : <button type="button" className="btn btn-sm" onClick={() => window.print()}>Print</button>}
           </div>
           <span className="hint" aria-live="polite">{doneUnits} of {totalUnits} pieces cut</span>
           <Meter done={doneUnits} total={totalUnits} label="Cut list progress" />

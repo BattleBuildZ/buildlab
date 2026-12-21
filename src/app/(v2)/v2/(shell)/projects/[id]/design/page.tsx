@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <div className="stack">
       {d.designs ? <DesignsSection designs={d.designs} listHref={`${base}/designs`} openBase={`${base}/editor`} /> : null}
-      <CutListSection projectId={id} assemblies={d.assemblies} items={d.cutItems} modelItemIds={d.modelItemIds} optimizerHref={`${base}/optimizer`} />
+      <CutListSection projectId={id} assemblies={d.assemblies} items={d.cutItems} modelItemIds={d.modelItemIds} optimizerHref={`${base}/optimizer`} printHref={`${base}/cut-sheet`} />
       {d.hasPrinting && <PrintSection projectId={id} parts={d.printParts} cutItems={d.cutItems} modelInfo={d.modelInfo} />}
     </div>
   );

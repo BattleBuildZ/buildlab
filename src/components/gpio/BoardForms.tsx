@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addProjectBoard, removeProjectBoard, updateProjectBoard } from "@/app/(app)/electronics/projects/gpio-actions";
+import { addProjectBoard, removeProjectBoard, updateProjectBoard } from "@/lib/actions/gpio";
 import { BOARDS } from "@/lib/gpio/boards";
 import { CHIPS } from "@/lib/gpio/chips";
 import type { BoardRow, CompOpt } from "@/lib/gpio/rows";

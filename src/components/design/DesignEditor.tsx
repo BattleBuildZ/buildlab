@@ -117,7 +117,7 @@ export default function DesignEditor({ designId, initialName, initialDoc, initia
       <BottomBar ed={ed} sketching={sketching} />
 
       <Modal open={make} onClose={() => setMake(false)} title="Make" wide>
-        {make ? <DesignOutputs ed={ed} designId={designId} designName={ed.name} projects={projects} initialProjectId={initialProjectId} projectBase={projectBase} instructionsPath={projectBase === "/projects" ? "instructions" : "build"} /> : null}
+        {make ? <DesignOutputs ed={ed} designId={designId} designName={ed.name} projects={projects} initialProjectId={initialProjectId} projectBase={projectBase} instructionsPath={projectBase === "/projects" ? "instructions" : "build"} cutSheetPath={projectBase === "/projects" ? "cut-sheet" : "design/cut-sheet"} /> : null}
       </Modal>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { setCutStep } from "@/app/(app)/projects/[id]/optimizer/actions";
+import { setCutStep } from "@/lib/actions/optimizer";
 import { both } from "@/lib/optimizer/units";
 import PrintButton from "../project/PrintButton";
 import { ErrorLine, Meter } from "../project/ui";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { updateProject } from "@/app/(app)/projects/[id]/actions";
+import { updateProject } from "@/lib/actions/project";
 import { STATUS_LABEL } from "@/lib/fabrication";
 import Modal from "../Modal";
 import { ErrorLine, useRun } from "./ui";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveLocation, setLocationArchived } from "@/app/(app)/electronics/actions";
+import { saveLocation, setLocationArchived } from "@/lib/actions/electronics";
 import { LOCATION_KINDS, LOCATION_KIND_LABEL, type Location } from "@/lib/electronics";
 import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { recordMovement } from "@/app/(app)/electronics/actions";
+import { recordMovement } from "@/lib/actions/electronics";
 import { MOVEMENT_LABEL, isLow } from "@/lib/electronics";
 import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";

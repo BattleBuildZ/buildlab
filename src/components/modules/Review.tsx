@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { addReview, deleteReview, resolveReview } from "@/app/(app)/projects/[id]/modules/actions";
+import { addReview, deleteReview, resolveReview } from "@/lib/actions/modules";
 import { REVIEW_KINDS, REVIEW_KIND_BADGE, REVIEW_KIND_LABEL, type ReviewKind } from "@/lib/modules/types";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, Meter, useRun } from "../project/ui";

@@ -33,7 +33,7 @@ export default async function CodePage({ params }: { params: Promise<{ id: strin
       {firmware.length > 0 && (
         <section className="stack" aria-labelledby="h-fw">
           <div><h2 id="h-fw">Firmware files</h2><p className="hint">Saved configs, each save kept as a numbered version.</p></div>
-          <FirmwarePanel projectId={id} moduleId={null} configs={firmware} modules={b.modules} downloadBase={`/v2/projects/${id}/code/firmware`} />
+          <FirmwarePanel projectId={id} moduleId={null} configs={firmware} modules={b.modules} />
         </section>
       )}
     </div>
