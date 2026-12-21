@@ -16,6 +16,7 @@ function refresh(opts: { componentId?: string | null; procedureId?: string; runI
   revalidatePath("/electronics/test-bench");
   revalidatePath("/electronics/history");
   revalidatePath("/electronics/inventory");
+  revalidatePath("/v2/projects/[id]/components", "layout");
   if (opts.componentId) revalidatePath(`/electronics/inventory/${opts.componentId}`);
   if (opts.procedureId) revalidatePath(`/electronics/test-bench/${opts.procedureId}`);
   if (opts.runId) revalidatePath(`/electronics/history/${opts.runId}`);

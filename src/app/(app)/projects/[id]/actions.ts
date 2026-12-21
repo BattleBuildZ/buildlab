@@ -57,6 +57,7 @@ async function touch(supabase: Supa, projectId: string) {
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", projectId);
   revalidatePath(`/projects/${projectId}`);
   revalidatePath(`/projects/${projectId}/workbench`);
+  revalidatePath("/v2/projects/[id]", "layout"); // the same lists are the Design and Components tabs in 2.0
   revalidatePath("/projects");
   revalidatePath("/");
 }

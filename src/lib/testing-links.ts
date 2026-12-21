@@ -6,5 +6,5 @@ export const CLASSIC_TEST_LINKS: TestLinks = { bench: "/electronics/test-bench",
 
 export function v2TestLinks(projectId: string): TestLinks {
   const base = `/v2/projects/${projectId}`;
-  return { bench: `${base}/testing`, history: `${base}/testing/history`, component: `${base}/components`, embedded: true };
+  return { bench: `${base}/testing`, history: `${base}/testing/history`, component: `${base}/components/item`, embedded: true };
 }

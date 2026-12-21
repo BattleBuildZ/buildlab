@@ -18,6 +18,7 @@ const BUCKET = "component-files";
 
 function refresh(componentId?: string) {
   revalidatePath("/electronics/inventory");
+  revalidatePath("/v2/projects/[id]/components", "layout"); // the same inventory is under the Components tab in 2.0
   revalidatePath("/electronics/locations");
   if (componentId) revalidatePath(`/electronics/inventory/${componentId}`);
 }

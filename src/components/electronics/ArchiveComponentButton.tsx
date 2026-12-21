@@ -7,7 +7,7 @@ import Modal from "../Modal";
 import { ErrorLine, useRun } from "../project/ui";
 
 // Two distinct confirmations (are you sure, then type the name). Archiving hides the component but keeps its stock and test history.
-export default function ArchiveComponentButton({ id, name, archived }: { id: string; name: string; archived: boolean }) {
+export default function ArchiveComponentButton({ id, name, archived , listHref = "/electronics/inventory" }: { id: string; name: string; archived: boolean ; listHref?: string }) {
   const router = useRouter();
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [typed, setTyped] = useState("");
@@ -44,7 +44,7 @@ export default function ArchiveComponentButton({ id, name, archived }: { id: str
           <ErrorLine error={error} />
           <div className="row" style={{ justifyContent: "flex-end" }}>
             <button type="button" className="btn" onClick={close}>Cancel</button>
-            <button type="button" className="btn btn-danger-solid" disabled={pending || typed.trim() !== name.trim()} onClick={() => run(() => archiveComponent(id, typed), () => { close(); router.push("/electronics/inventory"); })}>
+            <button type="button" className="btn btn-danger-solid" disabled={pending || typed.trim() !== name.trim()} onClick={() => run(() => archiveComponent(id, typed), () => { close(); router.push(listHref); })}>
               {pending ? "Archiving…" : "Archive component"}
             </button>
           </div>
