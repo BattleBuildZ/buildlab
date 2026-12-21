@@ -11,7 +11,14 @@ export function useRun() {
   function run<T>(fn: () => Promise<ActionResult<T>>, onOk?: (data?: T) => void) {
     setError(null);
     start(async () => {
-      const res = await fn();
+      let res: ActionResult<T>;
+      try {
+        res = await fn();
+      } catch {
+        // The request never reached the server (offline, or the server restarted). Nothing was saved.
+        setError("Could not reach the server. Nothing was saved. Check your connection and try again.");
+        return;
+      }
       if (!res.ok) setError(res.error);
       else onOk?.(res.data);
     });

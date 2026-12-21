@@ -36,7 +36,7 @@ const NAV: Group[] = [
   { items: [{ href: "/settings", label: "Settings" }] },
 ];
 
-export default function AppShell({ email, children }: { email: string; children: React.ReactNode }) {
+export default function AppShell({ email, v2 = false, children }: { email: string; v2?: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
   // The drawer is "open" only for the route it was opened on, so navigating closes it without an effect.
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -97,6 +97,7 @@ export default function AppShell({ email, children }: { email: string; children:
             </div>
           ))}
         </nav>
+        {v2 && <div className="nav"><Link href="/v2">Try BuildLab 2.0 (preview)</Link></div>}
         <div className="sidebar-foot">
           <span style={{ overflowWrap: "anywhere" }}>{email}</span>
           <form action={signOut}>

@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "sourceKey": "dust-switch-check",
+  "projectTitle": "Automated Dust Collection",
+  "resources": [
+    {
+      "id": "uno",
+      "kind": "board",
+      "title": "Arduino Uno R3"
+    },
+    {
+      "id": "switches",
+      "kind": "component",
+      "title": "Three port roller switches"
+    },
+    {
+      "id": "sketch",
+      "kind": "code",
+      "title": "DustPorts.ino",
+      "path": "references/DustPorts.ino"
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "title": "Prepare a USB-only test",
+      "requires": [],
+      "blocks": [
+        {
+          "id": "prepare-power",
+          "type": "warning",
+          "text": "Disconnect USB while wiring. Leave the motors, drivers and vacuum disconnected throughout this test."
+        },
+        {
+          "id": "prepare-uno",
+          "type": "resource",
+          "text": "Identify the Uno R3 and save any firmware source you need before uploading.",
+          "resourceId": "uno"
+        }
+      ],
+      "checks": [
+        {
+          "id": "prepare-isolated",
+          "text": "All power disconnected before wiring",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "wire",
+      "title": "Connect the three port switches",
+      "requires": [
+        "prepare"
+      ],
+      "blocks": [
+        {
+          "id": "wire-switches",
+          "type": "resource",
+          "text": "Use COM and NO on each roller switch.",
+          "resourceId": "switches"
+        },
+        {
+          "id": "wire-pins",
+          "type": "action",
+          "text": "With USB disconnected, wire all COM terminals to GND. Connect NO to D2 for Shaper, D3 for table saw and D4 for sander. Leave NC unused."
+        }
+      ],
+      "checks": [
+        {
+          "id": "wire-pins",
+          "text": "Pin labels and connections checked",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "test",
+      "title": "Verify the port switches in Serial Monitor",
+      "requires": [
+        "wire"
+      ],
+      "blocks": [
+        {
+          "id": "test-sketch",
+          "type": "resource",
+          "text": "Open the three-switch diagnostic sketch.",
+          "resourceId": "sketch"
+        },
+        {
+          "id": "test-usb",
+          "type": "action",
+          "text": "Connect USB only. Select Uno R3 and verify the port. Verify the sketch, then deliberately upload. Set the serial monitor to 115200 baud."
+        },
+        {
+          "id": "test-press",
+          "type": "action",
+          "text": "Press and release each switch, then hold two together. Record the result."
+        }
+      ],
+      "checks": [
+        {
+          "id": "test-idle",
+          "text": "No port detected at rest",
+          "required": true
+        },
+        {
+          "id": "test-each",
+          "text": "Shaper, Table saw and Sander reported individually",
+          "required": true
+        },
+        {
+          "id": "test-conflict",
+          "text": "Fault - multiple switches reported with two held",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "title": "Save the diagnostic record",
+      "requires": [
+        "test"
+      ],
+      "blocks": [
+        {
+          "id": "log-record",
+          "type": "action",
+          "text": "Attach the serial output and note the sketch revision used."
+        }
+      ],
+      "checks": [
+        {
+          "id": "log-saved",
+          "text": "Result saved",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

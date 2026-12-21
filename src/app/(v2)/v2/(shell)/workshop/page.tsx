@@ -1,0 +1,30 @@
+import Link from "next/link";
+import SetupNotice from "@/components/v2/SetupNotice";
+import { Meter } from "@/components/project/ui";
+import { listProjects } from "@/lib/server/v2-data";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "Workshop" };
+
+export default async function WorkshopList() {
+  const projects = await listProjects(await createClient());
+  if ("setup" in projects) return <SetupNotice />;
+  const withSteps = projects.filter((p) => p.steps > 0);
+  return (
+    <div className="stack">
+      <div className="v2-head"><div><h1>Workshop</h1><p className="hint">Pick a project and carry on from the last step you were on.</p></div></div>
+      {withSteps.length === 0 ? <p className="empty-inline">No project has steps yet. Add steps in a project&apos;s Build tab.</p> : (
+        <div className="grid">
+          {withSteps.map((p) => (
+            <div key={p.id} className="card stack">
+              <strong>{p.name}</strong>
+              <Meter done={p.done} total={p.steps} label={`${p.name} progress`} />
+              <span className="hint">{p.done === p.steps ? "All steps done" : `${p.done} of ${p.steps} done · next: ${p.next}`}</span>
+              <Link className="btn btn-primary" href={`/v2/projects/${p.id}/workshop`}>{p.done === 0 ? "Start" : p.done === p.steps ? "Review" : "Resume"}</Link>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

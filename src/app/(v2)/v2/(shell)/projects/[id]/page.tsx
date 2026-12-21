@@ -1,0 +1,44 @@
+import Link from "next/link";
+import FeatureToggles from "@/components/v2/FeatureToggles";
+import { Meter } from "@/components/project/ui";
+import { UUID, isSetup, loadBuild, progressOf, resumeStep, writeState } from "@/lib/server/v2-data";
+import { createClient } from "@/lib/supabase/server";
+import { notFound } from "next/navigation";
+
+export const metadata = { title: "Overview" };
+
+export default async function Overview({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const b = await loadBuild(await createClient(), id);
+  if (!b || isSetup(b)) return null;
+  const { total, done } = progressOf(b);
+  const next = resumeStep(b);
+  const finished = total > 0 && !next;
+  const issues = Object.values(b.notes).reduce((n, x) => n + x.issues, 0);
+  const review = b.steps.filter((s) => { const r = b.results[s.id]; return r && r.status === "done" && r.source === "v2" && r.stepRevision < s.revision; }).length;
+  return (
+    <div className="stack">
+      <div className="v2-head">
+        <div><h1>{b.project.name}</h1>{b.project.description && <p className="hint">{b.project.description}</p>}</div>
+        {total === 0
+          ? <Link className="btn btn-primary v2-cta" href={`/v2/projects/${id}/build?new=1`}>Add first step</Link>
+          : finished
+            ? <Link className="btn v2-cta" href={`/v2/projects/${id}/build`}>All steps done. Review the build</Link>
+            : <Link className="btn btn-primary v2-cta" href={`/v2/projects/${id}/workshop`}>Resume “{next!.title}”</Link>}
+      </div>
+      {total > 0 && (
+        <section className="card stack" aria-label="Progress">
+          <Meter done={done} total={total} label="Build progress" />
+          <div className="hint">{done} of {total} steps done{issues ? ` · ${issues} issue${issues === 1 ? "" : "s"} reported` : ""}{review ? ` · ${review} step${review === 1 ? "" : "s"} changed since completed (review needed)` : ""}</div>
+        </section>
+      )}
+      <div className="grid">
+        <Link className="card stack" href={`/v2/projects/${id}/build`} style={{ textDecoration: "none", color: "inherit" }}><strong>Build</strong><span className="hint">Edit instructions, import a guide, or use a template.</span></Link>
+        <Link className="card stack" href={`/v2/projects/${id}/files`} style={{ textDecoration: "none", color: "inherit" }}><strong>Files</strong><span className="hint">Plans, drawings and photos.</span></Link>
+        <Link className="card stack" href={`/projects/${id}`} style={{ textDecoration: "none", color: "inherit" }}><strong>Classic view</strong><span className="hint">Open this project in classic BuildLab.</span></Link>
+      </div>
+      <section className="card stack" aria-labelledby="ws"><h2 id="ws">Workspaces</h2><FeatureToggles projectId={id} presets={b.project.presets} features={b.project.features} canWrite={writeState().allowed} /></section>
+    </div>
+  );
+}
