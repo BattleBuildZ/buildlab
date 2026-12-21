@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { addNote, createLinkResource, linkAssetResource, restoreStepRevision, saveStep } from "@/lib/actions/build";
 import Modal from "@/components/Modal";
 import { ErrorLine, useRun } from "@/components/project/ui";
+import { addProjectFile } from "@/lib/actions/project-files";
 import { describeLocator, parseLocator } from "@/lib/build/guide";
+import { MAX_UPLOAD_BYTES, PRINT_ACCEPT, PRINT_EXT_MIME, extOf } from "@/lib/files";
+import { discardUpload, uploadProjectFile } from "@/lib/upload";
 import type { BuildGroup, StepResource, BuildStep } from "@/lib/build/types";
 
 export type Asset = { id: string; name: string; mime: string | null };
@@ -276,6 +279,7 @@ function Picker({ group, projectId, resources, assets, onPick }: { group: string
   const r = useRun();
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const wantsAsset = ["photo", "pdf", "file", "drawing"].includes(group);
   const fitting = assets.filter((a) => group === "photo" ? a.mime?.startsWith("image/") : group === "pdf" ? a.mime === "application/pdf" : group === "drawing" ? (a.mime?.startsWith("image/") || a.mime === "application/pdf") : true);
   const canUrl = group !== "code";
@@ -290,6 +294,21 @@ function Picker({ group, projectId, resources, assets, onPick }: { group: string
         <div className="stack"><h4>From this project&apos;s Files</h4>
           <ul className="file-list">{fitting.map((a) => <li key={a.id} className="file-item"><div><strong>{a.name}</strong></div><button type="button" className="btn btn-sm" disabled={r.pending} onClick={() => r.run(() => linkAssetResource(projectId, a.id), (d) => d && onPick(d.id))}>Use</button></li>)}</ul>
         </div>
+      )}
+      {group === "file" && (
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); const f = file; if (!f) return; r.run(async () => {
+          if (f.size > MAX_UPLOAD_BYTES) return { ok: false as const, error: `${f.name} is larger than 50 MB.` };
+          const up = await uploadProjectFile(projectId, f, { mode: extOf(f.name) in PRINT_EXT_MIME ? "print" : "document" });
+          if (!up.ok) return { ok: false as const, error: up.error };
+          const reg = await addProjectFile(projectId, { kind: "other", ...up.meta });
+          if (!reg.ok) { await discardUpload(up.meta); return reg; }
+          return linkAssetResource(projectId, reg.data!.id);
+        }, (d) => d && onPick(d.id)); }}>
+          <h4>Upload a file</h4>
+          <p className="hint">STL, 3MF, STEP, G-code, OBJ, ZIP, PDF or an image, up to 50 MB. It is saved in this project&apos;s Files and attached to this step.</p>
+          <div className="field"><label htmlFor="pk-file">File</label><input id="pk-file" className="input" type="file" accept={`${PRINT_ACCEPT},.pdf,.png,.jpg,.jpeg,.webp`} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+          <button className="btn" disabled={r.pending || !file}>{r.pending ? "Uploading…" : "Upload and use"}</button>
+        </form>
       )}
       {canUrl && (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); r.run(() => createLinkResource(projectId, { title, url }), (d) => d && onPick(d.id)); }}>
