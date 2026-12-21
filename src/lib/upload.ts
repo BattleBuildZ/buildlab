@@ -2,6 +2,7 @@
 
 // Browser-side upload helpers. Files go straight from the browser to the private project-files bucket under
 // {user id}/{project id}/..., then a server action registers them. Nothing is claimed as saved until that action succeeds.
+import { writeGate } from "@/lib/server/write-gate";
 import { createClient } from "@/lib/supabase/browser";
 import { DISPLAY_MAX_PX, IMAGE_MIME, MAX_UPLOAD_BYTES, PRINT_EXT_MIME, extOf, safeFilename } from "./files";
 
@@ -56,6 +57,8 @@ export async function uploadProjectFile(
   if (opts.mode === "print" && !(extOf(file.name) in PRINT_EXT_MIME)) {
     return { ok: false, error: `${file.name}: print files can be .stl, .3mf, .step, .gcode, .obj or .zip.` };
   }
+  const gate = await writeGate().catch(() => ({ ok: false as const, error: "Could not check whether saving is switched on. Nothing was uploaded." }));
+  if (!gate.ok) return { ok: false, error: gate.error };
   const BUCKET = opts.bucket ?? "project-files";
   const supabase = createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -87,6 +90,7 @@ export async function uploadProjectFile(
 
 // Best effort: used when registering the upload failed, so orphaned objects do not pile up.
 export async function discardUpload(meta: UploadedMeta, bucket: "project-files" | "component-files" = "project-files") {
+  if (!(await writeGate().catch(() => ({ ok: false }))).ok) return;
   const supabase = createClient();
   await supabase.storage.from(bucket).remove([meta.storage_path, ...(meta.display_path ? [meta.display_path] : [])]);
 }
