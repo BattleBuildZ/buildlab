@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import BuildEditor from "@/components/buildlab/BuildEditor";
 import type { Hist } from "@/components/buildlab/StepEditor";
-import { UUID, isSetup, loadBuild } from "@/lib/server/build-data";
+import { UUID, isSetup, loadBuild, resumeStep } from "@/lib/server/build-data";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Build" };
 
-export default async function BuildPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string; new?: string }> }) {
+export default async function BuildPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string; new?: string; group?: string; addGroup?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID.test(id)) notFound();
@@ -21,5 +21,5 @@ export default async function BuildPage({ params, searchParams }: { params: Prom
   }
   const { data: as } = await supabase.from("project_assets").select("id,original_filename,mime_type").eq("project_id", id).neq("kind", "print_file").order("created_at", { ascending: false });
   const assets = (as ?? []).map((a) => ({ id: a.id, name: a.original_filename, mime: a.mime_type }));
-  return <BuildEditor build={b} assets={assets} history={history} selectedId={selectedId} newMode={sp.new === "1"} />;
+  return <BuildEditor build={b} assets={assets} history={history} selectedId={selectedId} newMode={sp.new === "1"} groupId={sp.group ?? null} addGroup={sp.addGroup === "1"} nextId={resumeStep({ ...b, steps: b.steps.filter((s) => !s.archived) })?.id ?? null} />;
 }
