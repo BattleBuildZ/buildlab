@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/buildlab/icons";
 
 export type AttachedDesign = { id: string; name: string; updated: string };
 
@@ -9,7 +10,7 @@ export default function DesignsSection({ designs, listHref, openBase }: { design
     <section id="designs" className="card section" aria-labelledby="h-designs">
       <div className="section-head">
         <div>
-          <h2 id="h-designs">3D Designs</h2>
+          <h2 id="h-designs" className="bl-sec-h"><span className="bl-badge" style={{ background: "#dcd6ff" }}><Icon name="box" /></span>3D Designs</h2>
           <p className="hint">Designs from the 3D Designs tool that are attached to this project. Send their printed parts to the Print Checklist from inside the design.</p>
         </div>
         <Link className="btn no-print" href={listHref}>Open 3D Designs</Link>

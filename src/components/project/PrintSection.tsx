@@ -9,6 +9,7 @@ import type { CutItem, PrintFile, PrintPart } from "@/lib/project-types";
 import { discardUpload, uploadProjectFile } from "@/lib/upload";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, Meter, useRun } from "./ui";
+import { Icon } from "@/components/buildlab/icons";
 
 function PartForm({ projectId, part, cutItems, onDone }: { projectId: string; part?: PrintPart; cutItems: CutItem[]; onDone: () => void }) {
   const { pending, error, run } = useRun();
@@ -230,7 +231,7 @@ export default function PrintSection({ projectId, parts, cutItems, designInfo }:
     <section id="print" className="card section" aria-labelledby="h-print">
       <div className="section-head">
         <div>
-          <h2 id="h-print">Print Checklist</h2>
+          <h2 id="h-print" className="bl-sec-h"><span className="bl-badge" style={{ background: "#c8e6ff" }}><Icon name="printer" /></span>Print Checklist</h2>
           <p className="hint">Each printed part with its settings and file. Check a part off once it is printed.</p>
         </div>
         <button type="button" className="btn btn-primary no-print" onClick={() => setAdding(true)}>Add part</button>

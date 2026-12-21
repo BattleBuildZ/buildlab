@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SetupNotice from "@/components/buildlab/SetupNotice";
-import { Meter } from "@/components/project/ui";
+import ProjectTile from "@/components/buildlab/ProjectTile";
+import { Icon } from "@/components/buildlab/icons";
 import { listProjects } from "@/lib/server/build-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,19 +16,12 @@ export default async function Home() {
   const rows = (blocked.data ?? []) as unknown as { project_id: string; step_id: string; blocked_reason: string | null; build_steps: { title: string } | null; projects: { name: string } | null }[];
   return (
     <div className="stack">
-      <div className="bl-head"><div><h1>Home</h1><p className="hint">Pick up where you left off.</p></div><Link className="btn btn-primary" href="/projects">New project</Link></div>
+      <div className="bl-head"><div><h1>Home</h1><p className="hint">Pick up where you left off.</p></div><Link className="btn btn-primary" href="/projects"><Icon name="plus" size={18} />New project</Link></div>
       <section className="stack" aria-labelledby="cont">
         <h2 id="cont">Continue building</h2>
         {going.length === 0 ? <p className="empty-inline">Nothing in progress. Open a project and add its first step.</p> : (
-          <div className="grid">
-            {going.slice(0, 6).map((p) => (
-              <div key={p.id} className="card stack">
-                <div><strong>{p.name}</strong><div className="hint">Next: {p.next}</div></div>
-                <Meter done={p.done} total={p.steps} label={`${p.name} progress`} />
-                <div className="hint">{p.done} of {p.steps} steps done</div>
-                <Link className="btn btn-primary" href={`/projects/${p.id}/workshop`}>Resume in Workshop Mode</Link>
-              </div>
-            ))}
+          <div className="bl-tiles">
+            {going.slice(0, 6).map((p) => <ProjectTile key={p.id} p={p} workshop />)}
           </div>
         )}
       </section>
@@ -42,9 +36,7 @@ export default async function Home() {
       <section className="stack" aria-labelledby="rec">
         <h2 id="rec">Recent projects</h2>
         {projects.length === 0 ? <p className="empty-inline">No projects yet.</p> : (
-          <ul className="file-list">
-            {projects.slice(0, 8).map((p) => <li key={p.id} className="file-item"><div><Link href={`/projects/${p.id}`}><strong>{p.name}</strong></Link><div className="hint">{p.done} of {p.steps} steps done</div></div></li>)}
-          </ul>
+          <div className="bl-tiles">{projects.slice(0, 8).map((p) => <ProjectTile key={p.id} p={p} />)}</div>
         )}
       </section>
     </div>

@@ -10,6 +10,7 @@ import { FABRICATION_BADGE, FABRICATION_LABEL, FABRICATION_TYPES, type Fabricati
 import type { Assembly, CutItem, CutUnit } from "@/lib/project-types";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, Meter, useRun } from "./ui";
+import { Icon } from "@/components/buildlab/icons";
 
 const LABELS = ["length", "width", "thickness", "height", "depth", "diameter"];
 const sorted = <T extends { sort_order: number }>(a: T[]) => [...a].sort((x, y) => x.sort_order - y.sort_order);
@@ -322,7 +323,7 @@ export default function CutListSection({ projectId, assemblies, items, optimizer
     <section id="cut-list" className="card section" aria-labelledby="h-cut">
       <div className="section-head">
         <div>
-          <h2 id="h-cut">Cut List</h2>
+          <h2 id="h-cut" className="bl-sec-h"><span className="bl-badge" style={{ background: "#fbe7ae" }}><Icon name="ruler" /></span>Cut List</h2>
           <p className="hint">Workbench cut list: tap a tile when that piece is cut. Every size is typed in mm and in separately.</p>
         </div>
         <div className="row no-print">

@@ -1,8 +1,7 @@
-import Link from "next/link";
+import ProjectTile from "@/components/buildlab/ProjectTile";
 import NewProject from "@/components/buildlab/NewProject";
 import SetupNotice from "@/components/buildlab/SetupNotice";
 import { listProjects } from "@/lib/server/build-data";
-import { PRESET_LABEL } from "@/lib/build/features";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Projects" };
@@ -17,15 +16,7 @@ export default async function Projects() {
       <section className="stack" aria-labelledby="all">
         <h2 id="all">All projects</h2>
         {projects.length === 0 ? <p className="empty-inline">No projects yet. Give one a name above.</p> : (
-          <div className="grid">
-            {projects.map((p) => (
-              <Link key={p.id} href={`/projects/${p.id}`} className="card project-card" style={{ textDecoration: "none", color: "inherit" }}>
-                <strong>{p.name}</strong>
-                <div className="chips">{p.presets.map((x) => <span key={x} className="badge badge-type">{PRESET_LABEL[x]}</span>)}</div>
-                <div className="hint">{p.steps === 0 ? "No steps yet" : `${p.done} of ${p.steps} steps done`}</div>
-              </Link>
-            ))}
-          </div>
+          <div className="bl-tiles">{projects.map((p) => <ProjectTile key={p.id} p={p} workshop />)}</div>
         )}
       </section>
     </div>
