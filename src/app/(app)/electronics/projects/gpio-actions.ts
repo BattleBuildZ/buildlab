@@ -20,6 +20,7 @@ const bad = (e: { code?: string; message?: string }) => (missing(e) ? SETUP : e.
 function refresh(projectId: string) {
   revalidatePath(`/electronics/projects/${projectId}`);
   revalidatePath(`/electronics/projects`);
+  revalidatePath(`/v2/projects/${projectId}/wiring`); // the same editor is the Wiring tab in 2.0
 }
 
 type Db = Awaited<ReturnType<typeof createClient>>;

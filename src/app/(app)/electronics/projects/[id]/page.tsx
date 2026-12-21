@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ComponentsTab, { type NeedRow, type Option } from "@/components/elec/ComponentsTab";
+import ComponentsTab from "@/components/elec/ComponentsTab";
 import CriteriaList, { type Criterion } from "@/components/elec/CriteriaList";
 import DetailsForm from "@/components/elec/DetailsForm";
-import ExperimentCard, { type Experiment } from "@/components/elec/ExperimentCard";
+import ExperimentCard from "@/components/elec/ExperimentCard";
 import NewExperiment from "@/components/elec/NewExperiment";
 import GpioTab from "@/components/gpio/GpioTab";
-import type { BoardRow, Row as GpioRow, TestRow } from "@/lib/gpio/rows";
-import { DEV_STATUS_LABEL, DIFFICULTY_LABEL, FIRMWARE_LABEL, PLATFORM_LABEL, progress, TABS, TAB_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform, type Step, type Tab } from "@/lib/elec-project";
+import { DEV_STATUS_LABEL, DIFFICULTY_LABEL, FIRMWARE_LABEL, PLATFORM_LABEL, progress, TABS, TAB_LABEL, type DevStatus, type Difficulty, type Firmware, type Platform, type Tab } from "@/lib/elec-project";
+import { loadElecLookups, loadGpioBase } from "@/lib/server/elec-data";
 import { createClient } from "@/lib/supabase/server";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,21 +34,15 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
   if (!proj.data || !ep.data) notFound();
   const d = ep.data;
 
-  const [ex, cr, pc, inv] = await Promise.all([
-    supabase.from("project_experiments").select("id,number,name,objective,steps,expected_result,actual_result,notes,status").eq("project_id", id).order("number"),
+  const [look, cr] = await Promise.all([
+    loadElecLookups(supabase, id),
     supabase.from("project_criteria").select("id,text,met,sort_order").eq("project_id", id).order("sort_order").order("created_at"),
-    supabase.from("project_components").select("id,component_id,quantity_required,electronic_components(id,name,part_number,quantity_on_hand)").eq("project_id", id).is("hardware_item_id", null).not("component_id", "is", null),
-    supabase.from("electronic_components").select("id,name,part_number").is("archived_at", null).order("name").limit(1000),
   ]);
-  const failed = [ex, cr, pc, inv].find((r) => r.error);
-  if (failed?.error) return <div className="error" role="alert">Could not load this project: {failed.error.message}</div>;
+  const failed = look.error ?? cr.error?.message ?? null;
+  if (look.error !== null || failed) return <div className="error" role="alert">Could not load this project: {failed}</div>;
 
-  const experiments = (ex.data ?? []).map((e) => ({ ...e, steps: Array.isArray(e.steps) ? (e.steps as Step[]) : [] })) as unknown as Experiment[];
+  const { experiments, need, options } = look;
   const criteria = (cr.data ?? []) as unknown as Criterion[];
-  const need: NeedRow[] = ((pc.data ?? []) as unknown as { id: string; component_id: string; quantity_required: number; electronic_components: { name: string; part_number: string | null; quantity_on_hand: number } | null }[])
-    .map((r) => ({ id: r.id, componentId: r.component_id, name: r.electronic_components?.name ?? "Removed component", partNumber: r.electronic_components?.part_number ?? null, required: r.quantity_required, onHand: r.electronic_components?.quantity_on_hand ?? 0 }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const options: Option[] = (inv.data ?? []).map((c) => ({ id: c.id as string, name: c.name as string, partNumber: (c.part_number as string | null) ?? null }));
 
   const enabled = TABS.filter((t) => (d.enabled_tabs as Tab[]).includes(t));
   const shown = enabled.length ? enabled : [...TABS];
@@ -56,19 +50,11 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
   const tab: Tab | "details" = asked === "details" ? "details" : (shown as string[]).includes(asked) ? (asked as Tab) : shown[0];
   const p = progress(experiments, criteria);
 
-  // GPIO data. Read tolerantly: before migration 0008 the tables do not exist and the rest of the page keeps working.
-  const GPIO_COLS = "id,board_id,gpio,header_pin,project_component_id,terminal,signal_name,function,direction,signal_type,logic_voltage,pull,inverted,active_low,boot_state,wire_color,bus,pwm_hz,adc_atten,experiment_id,is_draft,acknowledged,status,notes";
+  // GPIO data (shared reader; tolerant of migration 0008 not being run yet).
   const needGpio = tab === "gpio" || tab === "components";
-  const [gb, gc, ga, gt] = needGpio
-    ? await Promise.all([
-        supabase.from("electronics_project_boards").select("id,name,board_key,custom_definition,esphome_board,reference_url,inventory_component_id").eq("project_id", id).order("sort_order").order("created_at"),
-        supabase.from("gpio_configurations").select("id,name").eq("project_id", id).order("created_at").limit(1),
-        supabase.from("gpio_assignments").select(GPIO_COLS).eq("project_id", id).order("created_at"),
-        tab === "gpio" ? supabase.from("gpio_test_results").select("id,assignment_id,outcome,tested_at,firmware_version,expected_result,actual_result,measured_voltage,measured_state,notes").eq("project_id", id).order("tested_at", { ascending: false }).limit(500) : Promise.resolve({ data: [], error: null }),
-      ])
-    : [null, null, null, null];
-  const gpioMissing = Boolean(gb?.error);
-  const gpioRows = (ga?.data ?? []) as unknown as GpioRow[];
+  const gpio = needGpio ? await loadGpioBase(supabase, id, tab === "gpio") : null;
+  const gpioMissing = Boolean(gpio?.missing);
+  const gpioRows = gpio?.rows ?? [];
   const connectionsBy = new Map<string, number>();
   for (const r of gpioRows) if (r.project_component_id) connectionsBy.set(r.project_component_id, (connectionsBy.get(r.project_component_id) ?? 0) + 1);
   const link = (t: string) => `/electronics/projects/${id}?tab=${t}`;
@@ -108,10 +94,10 @@ export default async function ElectronicsProjectPage({ params, searchParams }: P
         ) : (
           <GpioTab
             projectId={id}
-            boards={(gb?.data ?? []) as unknown as BoardRow[]}
-            configName={(gc?.data?.[0]?.name as string | undefined) ?? null}
+            boards={gpio?.boards ?? []}
+            configName={gpio?.configName ?? null}
             rows={gpioRows}
-            tests={(gt?.data ?? []) as unknown as TestRow[]}
+            tests={gpio?.tests ?? []}
             components={need.map((n) => ({ id: n.id, name: n.name }))}
             experiments={experiments.map((e) => ({ id: e.id, number: e.number, name: e.name }))}
             inventory={options.map((o) => ({ id: o.id, name: o.name }))}
