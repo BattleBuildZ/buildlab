@@ -163,14 +163,14 @@ function Form({ mode, components, initial, onDone }: {
   );
 }
 
-export function NewProcedureButton({ components, defaultComponentId, label = "New procedure" }: { components: CompOption[]; defaultComponentId?: string; label?: string }) {
+export function NewProcedureButton({ components, defaultComponentId, label = "New procedure", benchBase = "/electronics/test-bench" }: { components: CompOption[]; defaultComponentId?: string; label?: string; benchBase?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>{label}</button>
       <Modal open={open} onClose={() => setOpen(false)} title="New test procedure" wide>
-        <Form mode={{ kind: "create", defaultComponentId }} components={components} onDone={(r) => { setOpen(false); if (r?.id) router.push(`/electronics/test-bench/${r.id}`); }} />
+        <Form mode={{ kind: "create", defaultComponentId }} components={components} onDone={(r) => { setOpen(false); if (r?.id) router.push(`${benchBase}/${r.id}`); }} />
       </Modal>
     </>
   );

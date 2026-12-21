@@ -19,6 +19,7 @@ function refresh(opts: { componentId?: string | null; procedureId?: string; runI
   if (opts.componentId) revalidatePath(`/electronics/inventory/${opts.componentId}`);
   if (opts.procedureId) revalidatePath(`/electronics/test-bench/${opts.procedureId}`);
   if (opts.runId) revalidatePath(`/electronics/history/${opts.runId}`);
+  revalidatePath("/v2/projects/[id]/testing", "layout"); // the same bench is the Testing tab in 2.0
 }
 
 const num = (label: string, min = 0, max = 1_000_000) =>
@@ -263,7 +264,7 @@ export async function recordTestRun(input: unknown): Promise<ActionResult<{ id: 
   // Read the component back: the status shown must be the one the database holds.
   const { data: after } = await supabase.from("electronic_components").select("test_status").eq("id", d.component_id).maybeSingle();
   refresh({ componentId: d.component_id, procedureId: undefined, runId });
-  if (d.version_id) revalidatePath("/electronics/test-bench", "layout");
+  if (d.version_id) { revalidatePath("/electronics/test-bench", "layout"); revalidatePath("/v2/projects/[id]/testing", "layout"); }
   return { ok: true, data: { id: runId, status: String(after?.test_status ?? d.outcome) } };
 }
 

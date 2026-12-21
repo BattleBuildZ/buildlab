@@ -13,7 +13,7 @@ export type RunTarget = { id: string; name: string; track_individual_units: bool
 export type RunProcedure = { versionId: string; name: string; version: number; verified: boolean; def: ProcedureDef } | null;
 type Extra = { label: string; unit: string; value: string; min: string; max: string };
 
-function Form({ target, procedure, onClose }: { target: RunTarget; procedure: RunProcedure; onClose: () => void }) {
+function Form({ target, procedure, onClose, historyBase }: { target: RunTarget; procedure: RunProcedure; onClose: () => void; historyBase: string }) {
   const { pending, error, run } = useRun();
   const units = target.units.filter((u) => !u.retired_at);
   const [unitId, setUnitId] = useState(units.length === 1 ? units[0].id : "");
@@ -46,7 +46,7 @@ function Form({ target, procedure, onClose }: { target: RunTarget; procedure: Ru
         <p className="toast-ok" role="status">Recorded. {target.name} now shows <b>{TEST_STATUS_LABEL[saved.status] ?? saved.status}</b>.</p>
         <p className="hint">This run is part of Test History and cannot be edited. To correct it, record a new run.</p>
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Link className="btn" href={`/electronics/history/${saved.id}`}>View the run</Link>
+          <Link className="btn" href={`${historyBase}/${saved.id}`}>View the run</Link>
           <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
         </div>
       </div>
@@ -146,20 +146,21 @@ function Form({ target, procedure, onClose }: { target: RunTarget; procedure: Ru
   );
 }
 
-export function RunTestButton({ target, procedure, label = "Run test", primary }: { target: RunTarget; procedure: RunProcedure; label?: string; primary?: boolean }) {
+// historyBase is where "View the run" goes: classic Test History by default, or the Testing tab in 2.0.
+export function RunTestButton({ target, procedure, label = "Run test", primary, historyBase = "/electronics/history" }: { target: RunTarget; procedure: RunProcedure; label?: string; primary?: boolean; historyBase?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={primary ? "btn btn-primary" : "btn"} onClick={() => setOpen(true)}>{label}</button>
       <Modal open={open} onClose={() => setOpen(false)} title={procedure ? `Run: ${procedure.name}` : "Record a test"} wide>
-        <Form target={target} procedure={procedure} onClose={() => setOpen(false)} />
+        <Form target={target} procedure={procedure} onClose={() => setOpen(false)} historyBase={historyBase} />
       </Modal>
     </>
   );
 }
 
 // For a procedure that is not tied to one component: pick which component is being tested.
-export function RunTestPicker({ targets, procedure, label = "Run test" }: { targets: RunTarget[]; procedure: RunProcedure; label?: string }) {
+export function RunTestPicker({ targets, procedure, label = "Run test", historyBase = "/electronics/history" }: { targets: RunTarget[]; procedure: RunProcedure; label?: string; historyBase?: string }) {
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
   const target = targets.find((t) => t.id === pick) ?? null;
@@ -179,7 +180,7 @@ export function RunTestPicker({ targets, procedure, label = "Run test" }: { targ
             </div>
           </div>
         ) : (
-          <Form key={target.id} target={target} procedure={procedure} onClose={() => { setOpen(false); setPick(""); }} />
+          <Form key={target.id} target={target} procedure={procedure} onClose={() => { setOpen(false); setPick(""); }} historyBase={historyBase} />
         )}
       </Modal>
     </>
