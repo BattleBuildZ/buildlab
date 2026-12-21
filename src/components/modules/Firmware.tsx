@@ -6,12 +6,12 @@ import { FIRMWARE_KINDS, FIRMWARE_KIND_LABEL, type FirmwareKind } from "@/lib/mo
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, useRun } from "../project/ui";
 
-export type FirmwareView = { id: string; name: string; kind: FirmwareKind; filename: string; notes: string | null; versions: { version: number; content: string; note: string | null; at: string }[] };
+export type FirmwareView = { id: string; name: string; kind: FirmwareKind; filename: string; notes: string | null; moduleId?: string | null; versions: { version: number; content: string; note: string | null; at: string }[] };
 
 // YAML does not allow tabs for indentation. It is the one mistake worth catching before a flash.
 const tabWarning = (s: string) => (/^\t/m.test(s) || /^ *\t/m.test(s) ? "This text has a tab used as indentation. YAML does not allow that; use spaces." : null);
 
-function Card({ projectId, cfg }: { projectId: string; cfg: FirmwareView }) {
+function Card({ projectId, cfg, moduleName, downloadBase }: { projectId: string; cfg: FirmwareView; moduleName?: string | null; downloadBase?: string }) {
   const latest = cfg.versions[0];
   const [shown, setShown] = useState(latest?.version ?? 0);
   const [draft, setDraft] = useState<string | null>(null);
@@ -24,11 +24,11 @@ function Card({ projectId, cfg }: { projectId: string; cfg: FirmwareView }) {
     <article className="card section" aria-labelledby={`fw-${cfg.id}`}>
       <div className="section-head">
         <div>
-          <h3 id={`fw-${cfg.id}`}>{cfg.name} <span className="badge badge-type">{FIRMWARE_KIND_LABEL[cfg.kind]}</span></h3>
+          <h3 id={`fw-${cfg.id}`}>{cfg.name} <span className="badge badge-type">{FIRMWARE_KIND_LABEL[cfg.kind]}</span>{moduleName ? <> <span className="chip">{moduleName}</span></> : null}</h3>
           <p className="hint">{cfg.filename} · version {latest?.version ?? 0} of {cfg.versions.length} kept</p>
         </div>
         <div className="row no-print">
-          <a className="btn btn-sm" href={`/projects/${projectId}/firmware/${cfg.id}?v=${shown}`} download>Download version {shown}</a>
+          <a className="btn btn-sm" href={`${downloadBase ?? `/projects/${projectId}/firmware`}/${cfg.id}?v=${shown}`} download>Download version {shown}</a>
           <button type="button" className="btn btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(view?.content ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy"}</button>
         </div>
       </div>
@@ -58,13 +58,13 @@ function Card({ projectId, cfg }: { projectId: string; cfg: FirmwareView }) {
   );
 }
 
-export default function FirmwarePanel({ projectId, moduleId, configs }: { projectId: string; moduleId: string | null; configs: FirmwareView[] }) {
+export default function FirmwarePanel({ projectId, moduleId, configs, modules, downloadBase }: { projectId: string; moduleId: string | null; configs: FirmwareView[]; modules?: { id: string; name: string }[]; downloadBase?: string }) {
   const [adding, setAdding] = useState(false);
   const { pending, error, run } = useRun();
   return (
     <div className="stack">
       <p className="hint">Every save is kept as a numbered version. Test configs run one component on a spare board; they are never installed on the workbench. Test results and error logs, calibration values and a combined system config come in a later patch. Calibration values are recorded under Measurements.</p>
-      {configs.length === 0 ? <p className="empty-inline">No firmware files yet.</p> : configs.map((c) => <Card key={c.id} projectId={projectId} cfg={c} />)}
+      {configs.length === 0 ? <p className="empty-inline">No firmware files yet.</p> : configs.map((c) => <Card key={c.id} projectId={projectId} cfg={c} downloadBase={downloadBase} moduleName={moduleId ? null : modules?.find((m) => m.id === c.moduleId)?.name ?? null} />)}
       <div><button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>Add firmware file</button></div>
       <Modal open={adding} onClose={() => setAdding(false)} title="Add firmware file" wide>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => createFirmware(projectId, { name: f.get("name"), kind: f.get("kind"), filename: f.get("filename"), notes: f.get("notes"), content: f.get("content"), versionNote: f.get("vnote"), moduleId }), () => setAdding(false)); }}>

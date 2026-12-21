@@ -3,9 +3,10 @@ import { featuresForPresets, isFeature, isPreset, type Feature, type Preset } fr
 import { formatLocator, type Locator } from "@/lib/v2/guide";
 import type { ExBlock, ExCheck, ExResource, ExStep, ImportState, MapRow } from "@/lib/v2/merge";
 import { v2Enabled, writeTarget } from "@/lib/v2/target";
-import type { V2Build, V2Group, V2Module, V2Project, V2Resource, V2Result, V2Step } from "@/lib/v2/types";
+import type { V2Build, V2Group, V2Module, V2Project, V2Resource, V2Result, V2Review, V2Step } from "@/lib/v2/types";
 import { createClient } from "@/lib/supabase/server";
 import { isMissing } from "./modules-common";
+import { reviewView } from "./modules-data";
 
 export type Supa = Awaited<ReturnType<typeof createClient>>;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,12 +43,15 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
   for (const r of [ph, st, bl, ck, dp, rs, run, nt]) if (r.error) { if (isMissing(r.error)) return { setup: true }; throw new Error(r.error.message); }
   // Smart Workbench data that Build now shows: phase criteria, phase dependencies, step-to-module links. Read tolerantly, because
   // the columns and tables come from migration 0010; without them Build simply has nothing extra to show.
-  const [crit, pdeps, mods, smod] = await Promise.all([
+  const [crit, pdeps, mods, smod, rev] = await Promise.all([
     supabase.from("build_phases").select("id,completion_criteria").eq("project_id", projectId),
     supabase.from("build_phase_deps").select("phase_id,depends_on_phase_id").eq("project_id", projectId),
     supabase.from("project_modules").select("id,key,name,sort_order").eq("project_id", projectId).order("sort_order"),
     supabase.from("build_steps").select("id,module_id").eq("project_id", projectId).not("module_id", "is", null),
+    supabase.from("review_items").select("id,module_id,kind,subject,detail,source,resolved_at,resolution,bom_parts(name)").eq("project_id", projectId).order("sort_order"),
   ]);
+  // Open review items from the Smart Workbench are shown in Build as reminders; the review_items rows stay the single record.
+  const reviews: V2Review[] = rev.error ? [] : ((rev.data ?? []) as unknown as Record<string, unknown>[]).map(reviewView);
   const criteriaOf = new Map<string, string | null>(crit.error ? [] : (crit.data ?? []).map((r) => [r.id as string, (r.completion_criteria as string | null) ?? null]));
   const moduleOf = new Map<string, string>(smod.error ? [] : (smod.data ?? []).map((r) => [r.id as string, r.module_id as string]));
   const modules: V2Module[] = mods.error ? [] : (mods.data ?? []).map((m) => ({ id: m.id as string, key: m.key as string, name: m.name as string }));
@@ -98,7 +102,7 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
   }
   const notes: V2Build["notes"] = {};
   for (const n of nt.data ?? []) { const e = (notes[n.step_id] ??= { notes: 0, issues: 0 }); if (n.kind === "issue") e.issues++; else e.notes++; }
-  return { project, groups, modules, steps, resources, runId, results, cursor, notes, keysReady };
+  return { project, groups, modules, reviews, steps, resources, runId, results, cursor, notes, keysReady };
 }
 export const isSetup = (b: V2Build | Missing | null): b is Missing => !!b && "setup" in b;
 

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import FirmwarePanel from "@/components/modules/Firmware";
 import NewCode from "@/components/v2/NewCode";
+import { loadFirmware } from "@/lib/server/modules-data";
 import { UUID, isSetup, loadBuild, writeState } from "@/lib/server/v2-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -9,8 +11,12 @@ export const metadata = { title: "Code" };
 export default async function CodePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const b = await loadBuild(await createClient(), id);
+  const supabase = await createClient();
+  const b = await loadBuild(supabase, id);
   if (!b || isSetup(b)) return null;
+  // Firmware files from the Smart Workbench (YAML and other configs, every version kept) sit with the code, only when the project has any.
+  const fw = await loadFirmware(supabase, id);
+  const firmware = fw.ok ? fw.data : [];
   const files = b.resources.filter((r) => !r.archived && (r.kind === "code" || r.kind === "board"));
   return (
     <div className="stack">
@@ -24,6 +30,12 @@ export default async function CodePage({ params }: { params: Promise<{ id: strin
         </ul>
       )}
       <NewCode projectId={id} canWrite={writeState().allowed} />
+      {firmware.length > 0 && (
+        <section className="stack" aria-labelledby="h-fw">
+          <div><h2 id="h-fw">Firmware files</h2><p className="hint">Saved configs, each save kept as a numbered version.</p></div>
+          <FirmwarePanel projectId={id} moduleId={null} configs={firmware} modules={b.modules} downloadBase={`/v2/projects/${id}/code/firmware`} />
+        </section>
+      )}
     </div>
   );
 }

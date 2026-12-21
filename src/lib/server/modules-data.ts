@@ -41,3 +41,43 @@ export async function loadParts(supabase: Supa, projectId: string): Promise<Load
     })),
   };
 }
+
+// ---- Smart Workbench records that 2.0 shows inside Testing, Code and Build. One reader and one mapper for both versions.
+import type { FirmwareView } from "@/components/modules/Firmware";
+import type { ItemView } from "@/components/modules/ItemsPanel";
+import type { MeasureView } from "@/components/modules/MeasurePanel";
+import type { ReviewView } from "@/components/modules/Review";
+
+export const itemView = (r: Record<string, unknown>): ItemView => ({ result: (r.result as ItemView["result"] | undefined), observed: (r.observed as string | null | undefined) ?? null, operator: (r.operator as string | null | undefined) ?? null, testedOn: (r.tested_on as string | null | undefined) ?? null, firmwareVersion: (r.firmware_version as string | null | undefined) ?? null, evidenceUrl: (r.evidence_url as string | null | undefined) ?? null, group: (r.group_label as string | null | undefined) ?? null, id: r.id as string, title: r.title as string, detail: (r.detail as string | null) ?? null, extra: (r.extra as string | null) ?? null, url: (r.url as string | null) ?? null, done: Boolean(r.done_at) });
+
+export const measureView = (r: Record<string, unknown>): MeasureView => ({ id: r.id as string, kind: r.kind as MeasureView["kind"], label: r.label as string, mm: r.value_mm === null ? null : Number(r.value_mm), inch: r.value_in === null ? null : Number(r.value_in), text: (r.value_text as string | null) ?? null, unit: (r.unit as string | null) ?? null, status: r.status as MeasureView["status"], note: (r.note as string | null) ?? null });
+
+export const reviewView = (r: Record<string, unknown>): ReviewView => ({ id: r.id as string, moduleId: (r.module_id as string | null) ?? null, partName: ((r.bom_parts as unknown as { name: string } | null)?.name) ?? null, kind: r.kind as ReviewView["kind"], subject: r.subject as string, detail: (r.detail as string | null) ?? null, source: (r.source as string | null) ?? null, resolved: Boolean(r.resolved_at), resolution: (r.resolution as string | null) ?? null });
+
+export const firmwareView = (c: Record<string, unknown>): FirmwareView => ({ id: c.id as string, name: c.name as string, kind: c.kind as FirmwareView["kind"], filename: c.filename as string, notes: (c.notes as string | null) ?? null, moduleId: (c.module_id as string | null) ?? null, versions: ((c.firmware_versions ?? []) as { version: number; content: string; note: string | null; created_at: string }[]).map((v) => ({ version: v.version, content: v.content, note: v.note, at: v.created_at })).sort((a, b) => b.version - a.version) });
+
+export type ModuleChecks = { module: ModuleRow; tests: ItemView[]; problems: ItemView[]; measures: MeasureView[] };
+
+// Each module's checks (tests and troubleshooting) and measurements. Empty when the project has no modules, or before migration 0010.
+export async function loadModuleChecks(supabase: Supa, projectId: string): Promise<Loaded<ModuleChecks[]>> {
+  const mods = await loadModules(supabase, projectId);
+  if (!mods.ok) return mods;
+  if (mods.data.length === 0) return { ok: true, data: [] };
+  const ids = mods.data.map((m) => m.id);
+  const itemCols = "id,module_id,kind,title,detail,extra,url,done_at";
+  const itemQ = (cols: string) => supabase.from("module_items").select(cols).in("module_id", ids).in("kind", ["test", "troubleshooting"]).order("sort_order").order("created_at");
+  let items = await itemQ(`${itemCols},group_label,result,observed,operator,tested_on,firmware_version,evidence_url`);
+  if (items.error && isMissing(items.error)) items = await itemQ(itemCols);
+  const meas = await supabase.from("module_measurements").select("id,module_id,kind,label,value_mm,value_in,value_text,unit,status,note").in("module_id", ids).order("sort_order").order("created_at");
+  if (items.error) return err(items.error);
+  if (meas.error) return err(meas.error);
+  const rows = (items.data ?? []) as unknown as Record<string, unknown>[];
+  const mrows = (meas.data ?? []) as unknown as Record<string, unknown>[];
+  return { ok: true, data: mods.data.map((m) => ({ module: m, tests: rows.filter((r) => r.module_id === m.id && r.kind === "test").map(itemView), problems: rows.filter((r) => r.module_id === m.id && r.kind === "troubleshooting").map(itemView), measures: mrows.filter((r) => r.module_id === m.id).map(measureView) })) };
+}
+
+export async function loadFirmware(supabase: Supa, projectId: string): Promise<Loaded<FirmwareView[]>> {
+  const f = await supabase.from("firmware_configs").select("id,name,kind,filename,notes,module_id,updated_at,firmware_versions(version,content,note,created_at)").eq("project_id", projectId).order("created_at");
+  if (f.error) return err(f.error);
+  return { ok: true, data: ((f.data ?? []) as unknown as Record<string, unknown>[]).map(firmwareView) };
+}

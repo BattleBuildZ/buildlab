@@ -13,7 +13,7 @@ import { Meter } from "@/components/project/ui";
 import { LIFT_MODULES } from "@/lib/modules/smart-workbench";
 import { MODULE_STATUS_BADGE, MODULE_STATUS_LABEL, SECTIONS, SECTION_LABEL, type Section } from "@/lib/modules/types";
 import { isMissing } from "@/lib/server/modules-common";
-import { loadModules, loadParts } from "@/lib/server/modules-data";
+import { itemView, loadModules, loadParts } from "@/lib/server/modules-data";
 import { loadProjectName } from "@/lib/server/print-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,7 +27,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: data?.name ?? "Module" };
 }
 
-const itemView = (r: Record<string, unknown>): ItemView => ({ result: (r.result as ItemView["result"] | undefined), observed: (r.observed as string | null | undefined) ?? null, operator: (r.operator as string | null | undefined) ?? null, testedOn: (r.tested_on as string | null | undefined) ?? null, firmwareVersion: (r.firmware_version as string | null | undefined) ?? null, evidenceUrl: (r.evidence_url as string | null | undefined) ?? null, group: (r.group_label as string | null | undefined) ?? null, id: r.id as string, title: r.title as string, detail: (r.detail as string | null) ?? null, extra: (r.extra as string | null) ?? null, url: (r.url as string | null) ?? null, done: Boolean(r.done_at) });
 
 export default async function ModulePage({ params, searchParams }: { params: Promise<{ id: string; key: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id, key } = await params;

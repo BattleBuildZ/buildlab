@@ -6,6 +6,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { applyImportV2, createGroup, createStepV2, duplicateStepV2, moveStepV2, setStepArchived } from "@/app/(v2)/v2/actions";
 import Modal from "@/components/Modal";
 import PhaseSettings from "@/components/modules/PhaseSettings";
+import { ReviewList } from "@/components/modules/Review";
 import { ErrorLine, useRun } from "@/components/project/ui";
 import { phaseStates, type PhaseState } from "@/lib/modules/phases";
 import { TEMPLATES } from "@/lib/v2/templates";
@@ -95,6 +96,12 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
         </div>
       </div>
       <ErrorLine error={act.error} />
+      {build.reviews.length > 0 && (
+        <details className="card section" id="review" open={build.reviews.some((r) => !r.resolved && r.kind === "hold")}>
+          <summary><b>Review items</b> <span className="hint">{build.reviews.filter((r) => !r.resolved).length} still open · tick one off once it is settled</span></summary>
+          <ReviewList projectId={build.project.id} items={build.reviews} modules={build.modules} resolveOnly />
+        </details>
+      )}
       <div className="v2-two">
         <aside className="stack" aria-label="Steps">
           <form className="row" onSubmit={addStep}>

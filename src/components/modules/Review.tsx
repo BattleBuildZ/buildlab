@@ -22,7 +22,7 @@ function ResolveForm({ projectId, item, onDone }: { projectId: string; item: Rev
   );
 }
 
-function Row({ projectId, item, modules }: { projectId: string; item: ReviewView; modules: ModuleRef[] }) {
+function Row({ projectId, item, modules, resolveOnly, moduleHref }: { projectId: string; item: ReviewView; modules: ModuleRef[]; resolveOnly?: boolean; moduleHref?: (key: string) => string }) {
   const [resolving, setResolving] = useState(false);
   const reopen = useRun();
   const del = useRun();
@@ -35,7 +35,7 @@ function Row({ projectId, item, modules }: { projectId: string; item: ReviewView
           <b>{item.subject}</b>
           <span className="row" style={{ marginTop: 4 }}>
             <span className={`badge ${REVIEW_KIND_BADGE[item.kind]}`}>{REVIEW_KIND_LABEL[item.kind]}</span>
-            {m ? <Link className="chip" href={`/projects/${projectId}/modules/${m.key}`}>{m.name}</Link> : <span className="chip">Whole project</span>}
+            {m ? ((moduleHref ?? (resolveOnly ? undefined : (k: string) => `/projects/${projectId}/modules/${k}`)) ? <Link className="chip" href={(moduleHref ?? ((k: string) => `/projects/${projectId}/modules/${k}`))(m.key)}>{m.name}</Link> : <span className="chip">{m.name}</span>) : <span className="chip">Whole project</span>}
             {item.partName ? <span className="chip">{item.partName}</span> : null}
           </span>
           {item.detail ? <span className="hint block prewrap">{item.detail}</span> : null}
@@ -43,7 +43,7 @@ function Row({ projectId, item, modules }: { projectId: string; item: ReviewView
           {item.resolved && item.resolution ? <span className="block prewrap"><span className="hint">Resolved: </span>{item.resolution}</span> : null}
         </span>
       </label>
-      <span className="row no-print"><ConfirmDelete label="Delete" what="this review item" pending={del.pending} onConfirm={() => del.run(() => deleteReview(projectId, item.id))} /></span>
+      {resolveOnly ? null : <span className="row no-print"><ConfirmDelete label="Delete" what="this review item" pending={del.pending} onConfirm={() => del.run(() => deleteReview(projectId, item.id))} /></span>}
       <ErrorLine error={reopen.error ?? del.error} />
       <Modal open={resolving} onClose={() => setResolving(false)} title="Resolve review item"><ResolveForm projectId={projectId} item={item} onDone={() => setResolving(false)} /></Modal>
     </li>
@@ -73,7 +73,8 @@ export function AddReview({ projectId, modules, moduleId }: { projectId: string;
   );
 }
 
-export function ReviewList({ projectId, items, modules, moduleId }: { projectId: string; items: ReviewView[]; modules: ModuleRef[]; moduleId?: string }) {
+// resolveOnly: tick items off or reopen them, with no adding or deleting (used where the list is only a reminder, as in 2.0 Build).
+export function ReviewList({ projectId, items, modules, moduleId, resolveOnly, moduleHref }: { projectId: string; items: ReviewView[]; modules: ModuleRef[]; moduleId?: string; resolveOnly?: boolean; moduleHref?: (key: string) => string }) {
   const [kind, setKind] = useState("");
   const [mod, setMod] = useState(moduleId ?? "");
   const [showDone, setShowDone] = useState(false);
@@ -87,10 +88,10 @@ export function ReviewList({ projectId, items, modules, moduleId }: { projectId:
         <label>Type <select className="select" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{REVIEW_KINDS.map((k) => <option key={k} value={k}>{REVIEW_KIND_LABEL[k]}</option>)}</select></label>
         {moduleId ? null : <label>Module <select className="select" value={mod} onChange={(e) => setMod(e.target.value)}><option value="">All modules</option>{modules.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
         <label className="inline-check"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Show resolved</label>
-        <AddReview projectId={projectId} modules={modules} moduleId={moduleId} />
+        {resolveOnly ? null : <AddReview projectId={projectId} modules={modules} moduleId={moduleId} />}
       </div>
-      {open.length === 0 ? <p className="empty-inline">{items.length ? "Nothing open here." : "Nothing flagged yet."}</p> : <ul className="checklist">{open.map((i) => <Row key={i.id} projectId={projectId} item={i} modules={modules} />)}</ul>}
-      {showDone && closed.length ? <><h3>Resolved</h3><ul className="checklist">{closed.map((i) => <Row key={i.id} projectId={projectId} item={i} modules={modules} />)}</ul></> : null}
+      {open.length === 0 ? <p className="empty-inline">{items.length ? "Nothing open here." : "Nothing flagged yet."}</p> : <ul className="checklist">{open.map((i) => <Row key={i.id} projectId={projectId} item={i} modules={modules} resolveOnly={resolveOnly} moduleHref={moduleHref} />)}</ul>}
+      {showDone && closed.length ? <><h3>Resolved</h3><ul className="checklist">{closed.map((i) => <Row key={i.id} projectId={projectId} item={i} modules={modules} resolveOnly={resolveOnly} moduleHref={moduleHref} />)}</ul></> : null}
     </div>
   );
 }
