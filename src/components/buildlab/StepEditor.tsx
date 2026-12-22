@@ -149,7 +149,7 @@ export default function StepEditor({ step, steps, groups, resources, assets, his
                       <strong>{res.title}</strong><span className="badge badge-type">{res.kind}</span>
                       {res.kind === "code" && <Link href={`/projects/${projectId}/code/${res.id}?from=${step.id}${b.locator ? `&loc=${encodeURIComponent(b.locator)}` : ""}${b.captured ? `&rev=${b.captured}` : ""}`}>Open</Link>}
                       {res.url && <a href={res.url} target="_blank" rel="noreferrer noopener">Open link</a>}
-                      {res.currentRevision === 0 && (res.kind === "code" || res.kind === "file") && <span className="bl-flag">File missing</span>}
+                      {res.currentRevision === 0 && (res.kind === "code" || (res.kind === "file" && !res.refTable && !res.url)) && <span className="bl-flag">File missing</span>}
                       {b.captured !== null && res.currentRevision > b.captured && (
                         <span className="row"><span className="bl-flag">Newer version {res.currentRevision} (this step uses {b.captured})</span><button type="button" className="btn btn-sm" onClick={() => upd(setBlocks, b.key, { captured: res.currentRevision })}>Use newer</button></span>
                       )}

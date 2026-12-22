@@ -195,7 +195,7 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
                   <strong>{r?.title ?? "Missing resource"}</strong>{r && <span className="badge badge-type">{r.kind}</span>}{loc && <span>{loc}</span>}
                   {r?.kind === "code" && <Link className="btn btn-sm" href={`/projects/${build.project.id}/code/${r.id}?from=${step.id}${b.locator ? `&loc=${encodeURIComponent(b.locator)}` : ""}`}>Open code</Link>}
                   {r?.url && <a className="btn btn-sm" href={r.url} target="_blank" rel="noreferrer noopener">Open</a>}
-                  {r && r.currentRevision === 0 && (r.kind === "code" || r.kind === "file") && <span className="bl-flag">File missing</span>}
+                  {r && r.currentRevision === 0 && (r.kind === "code" || (r.kind === "file" && !r.refTable && !r.url)) && <span className="bl-flag">File missing</span>}
                   {b.text && <span className="hint" style={{ flexBasis: "100%" }}>{b.text}</span>}
                 </div>
               );
