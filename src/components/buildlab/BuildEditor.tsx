@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { applyImport, createGroup, createStep, duplicateStep, moveBuildStep, setStepArchived } from "@/lib/actions/build";
+import { applyImport, createGroup, createStep, duplicateStep, moveBuildStep, setStepArchived, deleteStep } from "@/lib/actions/build";
 import Modal from "@/components/Modal";
 import PhaseSettings from "./PhaseSettings";
 import { ErrorLine, useRun } from "@/components/project/ui";
@@ -186,7 +186,7 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
               {showArchived && (
                 <ul className="bl-outline">
                   {archived.map((s) => (
-                    <li key={s.id} className="bl-item"><span className="t" style={{ padding: 6 }}>{s.title}</span><button type="button" className="btn btn-sm" onClick={() => act.run(() => setStepArchived(s.id, false), () => refresh())}>Restore</button></li>
+                    <li key={s.id} className="bl-item"><span className="t" style={{ padding: 6 }}>{s.title}</span><button type="button" className="btn btn-sm" onClick={() => act.run(() => setStepArchived(s.id, false), () => refresh())}>Restore</button><DeleteArchived title={s.title} pending={act.pending} onDelete={() => act.run(() => deleteStep(s.id), () => { say({ msg: `Deleted “${s.title}”.` }); refresh(); })} /></li>
                   ))}
                 </ul>
               )}
@@ -217,6 +217,21 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
         <TemplateList projectId={build.project.id} onDone={(id) => { setTpl(false); if (id) select(id); refresh(); }} />
       </Modal>
     </div>
+  );
+}
+
+// Two clicks and a second question, because a deleted step cannot be brought back.
+function DeleteArchived({ title, onDelete, pending }: { title: string; onDelete: () => void; pending: boolean }) {
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  if (stage === 0) return <button type="button" className="btn btn-sm btn-danger" aria-label={`Delete ${title} permanently`} onClick={() => setStage(1)}>Delete</button>;
+  return (
+    <span className="row" role="group" aria-label={`Confirm deleting ${title}`}>
+      <span className="hint">{stage === 1 ? "Delete this step for good?" : "This cannot be undone. Really delete?"}</span>
+      {stage === 1
+        ? <button type="button" className="btn btn-sm btn-danger-solid" onClick={() => setStage(2)}>Yes, delete</button>
+        : <button type="button" className="btn btn-sm btn-danger-solid" disabled={pending} onClick={() => { onDelete(); setStage(0); }}>Yes, delete for good</button>}
+      <button type="button" className="btn btn-sm" onClick={() => setStage(0)}>Cancel</button>
+    </span>
   );
 }
 

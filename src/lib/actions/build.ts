@@ -223,6 +223,23 @@ export async function setStepArchived(stepId: string, archived: boolean): Promis
   return { ok: true };
 }
 
+// Permanent delete. Only a step that is already archived can be deleted, so a step in use is never removed by one stray click.
+// Everything that belongs to the step (content, checks, notes, results, history) goes with it; attached files stay in Files.
+export async function deleteStep(stepId: string): Promise<ActionResult> {
+  const g = await gate(); if (!g.ok) return g;
+  if (!id.safeParse(stepId).success) return fail("Unknown step.");
+  const { supabase } = g;
+  const { data: step } = await supabase.from("build_steps").select("id,project_id,archived_at").eq("id", stepId).maybeSingle();
+  if (!step) return fail("That step no longer exists.");
+  if (!step.archived_at) return fail("Archive the step first. Only archived steps can be deleted.");
+  const { data, error } = await supabase.from("build_steps").delete().eq("id", stepId).not("archived_at", "is", null).select("id");
+  if (error) return rpcFail(error);
+  if ((data ?? []).length !== 1) return fail("The step was not deleted.");
+  await supabase.rpc("v2_renumber", { p_project: step.project_id });
+  refresh(step.project_id);
+  return { ok: true };
+}
+
 export async function restoreStepRevision(stepId: string, revision: number): Promise<ActionResult<{ revision: number }>> {
   const g = await gate(); if (!g.ok) return g;
   if (!id.safeParse(stepId).success || !Number.isInteger(revision)) return fail("Unknown revision.");
