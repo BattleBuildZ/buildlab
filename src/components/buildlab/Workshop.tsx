@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addNote, completeStep, moveCursor, reopenStep, reportIssue, saveProgress, startBuildRun } from "@/lib/actions/build";
 import Modal from "@/components/Modal";
+import { BambuButton, DownloadButton } from "@/components/project/ModelOpen";
 import { ErrorLine, Meter, useRun } from "@/components/project/ui";
 import { describeLocator, parseLocator } from "@/lib/build/guide";
+import { checksFraction, groupPercent, toPercent } from "@/lib/build/progress";
 import type { BuildData, StepResult, BuildStep } from "@/lib/build/types";
 
 type Sync = "saved" | "saving" | "failed";
@@ -63,7 +65,7 @@ export default function Workshop({ build, initialId }: { build: BuildData; initi
       <header className="ws-bar">
         <Link className="btn btn-sm" href={projectHref}>Exit</Link>
         <div className="grow"><strong>{build.project.name}</strong><div className="hint">Step {idx + 1} of {total} · {done} done</div></div>
-        <div style={{ width: 160 }}><Meter done={done} total={total} label="Build progress" /></div>
+        <div style={{ width: 160 }}><Meter done={groupPercent(steps, build.results)} total={100} label="Build progress" /></div>
         <button type="button" className="btn btn-sm" onClick={toggleFull} aria-pressed={full}>{full ? "Leave full screen" : "Full screen"}</button>
       </header>
       <StepView key={step.id} build={build} step={step} idx={idx} total={total} steps={steps} go={go} />
@@ -110,6 +112,10 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
   const prereq = step.requires.map((id) => steps.find((s) => s.id === id)).filter((s): s is BuildStep => !!s && !isDone(build.results[s.id]));
   const issues = build.notes[step.id]?.issues ?? 0;
   const phase = build.groups.find((g) => g.id === step.groupId) ?? null;
+  const groupSteps = phase ? steps.filter((s) => s.groupId === phase.id) : [];
+  const stageNo = phase ? build.groups.findIndex((g) => g.id === phase.id) + 1 : 0;
+  const posInGroup = groupSteps.findIndex((s) => s.id === step.id) + 1;
+  const stepPct = toPercent(checksFraction(step.checks, checks, readings), finished);
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -165,7 +171,23 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
           {issues > 0 && <span className="bl-flag">{issues} issue{issues === 1 ? "" : "s"} reported</span>}
           {result?.status === "blocked" && <span className="bl-flag">Blocked: {result.blockedReason}</span>}
         </div>
+        <nav className="bl-crumbs" aria-label="Breadcrumb">
+          <Link href={`/projects/${build.project.id}`}>{build.project.name}</Link>
+          {phase && <><span aria-hidden="true">›</span><Link href={`/projects/${build.project.id}?group=${phase.id}`}>{phase.name}</Link></>}
+          <span aria-hidden="true">›</span><span aria-current="page">{step.title}</span>
+        </nav>
+        {phase && (
+          <p className="hint" aria-label="Group stage" style={{ margin: 0 }}>
+            Stage {stageNo} of {build.groups.length}: {phase.name} · Step {posInGroup} of {groupSteps.length} in this stage · {groupPercent(groupSteps, build.results)}% of the stage done
+          </p>
+        )}
         <h1>{step.title}</h1>
+        {(step.checks.length > 0 || finished) && (
+          <div className="ws-stepbar" role="status">
+            <span>This step: {stepPct}%</span>
+            <Meter done={stepPct} total={100} label="This step" />
+          </div>
+        )}
         {phase && (phase.criteria || phase.dependsOn.length > 0) && (
           <p className="hint prewrap" aria-label="Phase">
             {phase.name}{phase.dependsOn.length > 0 ? ` · waits on ${phase.dependsOn.map((d) => `${build.groups.find((g) => g.id === d)?.name ?? "a removed phase"}`).join(", ")}` : ""}{phase.criteria ? `\nFinished when: ${phase.criteria}` : ""}
@@ -195,6 +217,7 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
                   <strong>{r?.title ?? "Missing resource"}</strong>{r && <span className="badge badge-type">{r.kind}</span>}{loc && <span>{loc}</span>}
                   {r?.kind === "code" && <Link className="btn btn-sm" href={`/projects/${build.project.id}/code/${r.id}?from=${step.id}${b.locator ? `&loc=${encodeURIComponent(b.locator)}` : ""}`}>Open code</Link>}
                   {r?.url && <a className="btn btn-sm" href={r.url} target="_blank" rel="noreferrer noopener">Open</a>}
+                  {r && r.refTable === "project_assets" && r.refId && <><BambuButton projectId={build.project.id} assetId={r.refId} filename={r.title} /><DownloadButton projectId={build.project.id} assetId={r.refId} /></>}
                   {r && r.currentRevision === 0 && (r.kind === "code" || (r.kind === "file" && !r.refTable && !r.url)) && <span className="bl-flag">File missing</span>}
                   {b.text && <span className="hint" style={{ flexBasis: "100%" }}>{b.text}</span>}
                 </div>

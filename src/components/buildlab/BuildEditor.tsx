@@ -1,5 +1,6 @@
 "use client";
 
+import { stepPercent } from "@/lib/build/progress";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
@@ -168,6 +169,7 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
                         {nextId === s.id && <span className="bl-tag" style={{ marginLeft: 8 }}>Up next</span>}
                         {r && r.status === "done" && r.source === "v2" && r.stepRevision < s.revision && <span className="bl-flag" style={{ marginLeft: 6 }}>Review needed</span>}
                       </button>
+                      {!ok && s.checks.length > 0 && <span className="bl-pct" aria-label={`${stepPercent(s, r)} percent done`}>{stepPercent(s, r)}%</span>}
                       <span className="bl-mini">
                         <button type="button" aria-label={`Move ${s.title} up`} disabled={needle !== "" || i === 0} onClick={() => nudge(s.id, -1)}>↑</button>
                         <button type="button" aria-label={`Move ${s.title} down`} disabled={needle !== "" || i === arr.length - 1} onClick={() => nudge(s.id, 1)}>↓</button>

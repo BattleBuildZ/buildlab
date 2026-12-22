@@ -14,15 +14,14 @@ export default async function ProjectLayout({ children, params }: { children: Re
   const b = await loadBuild(await createClient(), id);
   if (!b) notFound();
   if (isSetup(b)) return <SetupNotice />;
-  const { total, done } = progressOf(b);
-  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+  const { total, done, pct } = progressOf(b);
   return (
     <div className="bl-project">
       <div className="bl-heading">
         <p className="bl-title" aria-label="Project">{b.project.name}</p>
         <div className="bl-progress">
           <div className="bl-progress-text"><span>{done} of {total} steps done</span><span>{pct}%</span></div>
-          <Meter done={done} total={total} label={`${b.project.name} progress`} />
+          <Meter done={pct} total={100} label={`${b.project.name} progress`} />
         </div>
         <Link href={`/projects/${id}#settings`} className="bl-gear" aria-label="Project settings"><Icon name="settings" /></Link>
       </div>

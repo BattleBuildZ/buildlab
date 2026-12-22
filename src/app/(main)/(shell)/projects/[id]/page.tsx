@@ -10,6 +10,8 @@ import { loadElecDetails } from "@/lib/server/elec-data";
 import GroupGrid from "@/components/buildlab/GroupGrid";
 import { Icon } from "@/components/buildlab/icons";
 import { groupTiles, selectedGroup } from "@/lib/build/groups";
+import { stepPercent } from "@/lib/build/progress";
+import { FEATURE_LABEL, PRESET_LABEL } from "@/lib/build/features";
 import { UUID, isSetup, loadBuild, progressOf, resumeStep } from "@/lib/server/build-data";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
@@ -22,7 +24,7 @@ export default async function Overview({ params, searchParams }: { params: Promi
   if (!UUID.test(id)) notFound();
   const b = await loadBuild(await createClient(), id);
   if (!b || isSetup(b)) return null;
-  const { total, done } = progressOf(b);
+  const { total, done, pct } = progressOf(b);
   const next = resumeStep(b);
   const finished = total > 0 && !next;
   const issues = Object.values(b.notes).reduce((n, x) => n + x.issues, 0);
@@ -30,6 +32,8 @@ export default async function Overview({ params, searchParams }: { params: Promi
   const d = det.error === null ? det.details : null;
   const ai = aiFlag() ? await loadStatus(await createClient(), id).catch(() => null) : null;
   const review = b.steps.filter((s) => { const r = b.results[s.id]; return r && r.status === "done" && r.source === "v2" && r.stepRevision < s.revision; }).length;
+  const { count: fileCount } = await (await createClient()).from("project_assets").select("id", { count: "exact", head: true }).eq("project_id", id).neq("kind", "thumbnail");
+  const wsNames = b.project.presets.length ? b.project.presets.map((p) => PRESET_LABEL[p]) : b.project.features.map((f) => FEATURE_LABEL[f]);
   const tiles = groupTiles(b);
   const sel = selectedGroup(tiles, sp.group, null, next?.id);
   const nextGroup = next ? tiles.find((t) => t.steps.some((x) => x.id === next.id)) : null;
@@ -51,6 +55,13 @@ export default async function Overview({ params, searchParams }: { params: Promi
             ? <Link className="btn bl-cta" href={`/projects/${id}/build`}>All steps done. Review the build</Link>
             : <Link className="btn btn-primary bl-cta" href={`/projects/${id}/workshop`}><Icon name="play" size={18} />Resume “{next!.title}” in Workshop Mode</Link>}
       </section>
+      <section className="bl-stats" aria-label="Project stats">
+        <div className="bl-stat"><b>{pct}%</b><span>Done</span><small>{done} of {total} step{total === 1 ? "" : "s"} finished</small></div>
+        <div className="bl-stat"><b>{tiles.filter((t) => t.id !== "none").length}</b><span>Groups</span><small>{tiles.filter((t) => t.state === "done").length} finished</small></div>
+        <Link className="bl-stat" href={`/projects/${id}/files`}><b>{fileCount ?? 0}</b><span>Files attached</span><small>Open the Files tab</small></Link>
+        <a className="bl-stat" href="#settings"><b>{wsNames.length}</b><span>Workspaces attached</span><small>{wsNames.length ? wsNames.join(", ") : "Overview, Build and Files only"}</small></a>
+        <Link className="bl-stat" href={`/projects/${id}/build`}><b>{issues}</b><span>Issues reported</span><small>{issues ? "See them in Build" : "None so far"}</small></Link>
+      </section>
       {tiles.length > 0 && (
         <div className="bl-split">
           <GroupGrid
@@ -70,6 +81,7 @@ export default async function Overview({ params, searchParams }: { params: Promi
                     <li key={st.id} className="bl-item">
                       <span className={`bl-check${ok ? " done" : ""}`} aria-hidden="true">{ok && <Icon name="check" />}</span>
                       <Link className="t bl-tile-link" href={`/projects/${id}/build?step=${st.id}`}>{st.title}<span className="sr-only">{ok ? " (done)" : ""}</span></Link>
+                      {!ok && st.checks.length > 0 && <span className="bl-pct" aria-label={`${stepPercent(st, b.results[st.id])} percent done`}>{stepPercent(st, b.results[st.id])}%</span>}
                       {next?.id === st.id && <span className="bl-tag">Up next</span>}
                     </li>
                   );

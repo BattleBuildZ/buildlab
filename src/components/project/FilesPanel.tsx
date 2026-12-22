@@ -7,6 +7,7 @@ import type { Asset } from "@/lib/project-types";
 import { discardUpload, uploadProjectFile } from "@/lib/upload";
 import Modal from "../Modal";
 import { ConfirmDelete, ErrorLine, useRun } from "./ui";
+import { BambuButton } from "./ModelOpen";
 import Viewer, { type ViewerFile } from "./Viewer";
 
 const ADD_KINDS = ["plan_pdf", "drawing", "piece_image", "other"] as const;
@@ -101,6 +102,7 @@ function FileCard({ projectId, asset, isPhoto, onView }: { projectId: string; as
       </div>
       <div className="row">
         <button type="button" className="btn btn-sm" onClick={view} disabled={open.pending}>{open.pending ? "Opening…" : "View"}</button>
+        <BambuButton projectId={projectId} assetId={asset.id} filename={asset.original_filename} />
         {isImage && (
           <button type="button" className="btn btn-ghost btn-sm" disabled={photo.pending} onClick={() => photo.run(() => setProjectPhoto(projectId, isPhoto ? null : asset.id))}>
             {isPhoto ? "Remove as project photo" : "Use as project photo"}

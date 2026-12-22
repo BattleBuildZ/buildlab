@@ -22,7 +22,7 @@ export default function GroupGrid({ tiles, selectedId, hrefFor, onSelect, extra,
             <span className="bl-badge" style={{ background: look.tint }}><Icon name={look.icon} /></span>
             <span className="bl-tile-state" aria-hidden="true">{selected ? <Icon name="tiles" /> : waiting ? <Icon name="clock" /> : finished ? <Icon name="check" /> : null}</span>
             <span className="bl-tile-name">{t.name}</span>
-            <small>{t.done} of {t.total} step{t.total === 1 ? "" : "s"}{waiting ? " · Waiting" : finished ? " · Done" : ""}</small>
+            <small>{t.done} of {t.total} step{t.total === 1 ? "" : "s"} · {t.pct}%{waiting ? " · Waiting" : finished ? " · Done" : ""}</small>
           </>
         );
         return onSelect

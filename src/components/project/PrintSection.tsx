@@ -1,5 +1,6 @@
 "use client";
 
+import { BambuButton } from "./ModelOpen";
 import { useState } from "react";
 import {
   addPrintLink, addPrintUpload, deletePrintFile, deletePrintPart, getFileUrl, savePrintPart, setPrintPartDone,
@@ -169,6 +170,7 @@ function FileRow({ projectId, file, generated }: { projectId: string; file: Prin
         ) : (
           <button type="button" className="btn btn-sm" onClick={download} disabled={open.pending}>{open.pending ? "Opening…" : "Download"}</button>
         )}
+        {file.kind !== "link" && file.asset_id && <BambuButton projectId={projectId} assetId={file.asset_id} filename={name} />}
         <ConfirmDelete label="Remove file" what={name} pending={del.pending} onConfirm={() => del.run(() => deletePrintFile(projectId, file.id))} />
       </span>
       <ErrorLine error={open.error ?? del.error} />

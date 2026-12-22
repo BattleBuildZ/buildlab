@@ -178,3 +178,15 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .bl-sec-h .bl-badge { width: 34px; height: 34px; }
 .ws-count { display: flex; align-items: center; gap: 12px; }
 .ws-count-n { font-size: 24px; min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.bl-pct { font-size: 13px; font-weight: 800; color: var(--accent); background: var(--accent-tint); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.ws-stepbar { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--ink-soft); }
+.ws-stepbar .progress { flex: 1; max-width: 360px; }
+.bl-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; color: var(--ink-soft); }
+.bl-crumbs a { color: var(--accent); font-weight: 650; }
+.bl-crumbs [aria-current="page"] { color: var(--ink); font-weight: 700; }
+.bl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bl-stat { border: 1px solid var(--border-soft); background: var(--surface); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--ink); }
+.bl-stat b { font-size: 26px; line-height: 1.1; }
+.bl-stat span { font-size: 13px; color: var(--ink-soft); font-weight: 650; }
+.bl-stat small { font-size: 12px; color: var(--ink-soft); }

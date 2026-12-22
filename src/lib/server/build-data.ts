@@ -1,3 +1,4 @@
+import { groupPercent } from "@/lib/build/progress";
 import { featuresForPresets, isFeature, isPreset, type Feature, type Preset } from "@/lib/build/features";
 import { formatLocator, type Locator } from "@/lib/build/guide";
 import type { ExBlock, ExCheck, ExResource, ExStep, ImportState, MapRow } from "@/lib/build/merge";
@@ -103,7 +104,7 @@ export function resumeStep(b: BuildData): BuildStep | null {
 export function progressOf(b: BuildData) {
   const total = b.steps.length;
   const done = b.steps.filter((s) => ["done", "skipped"].includes(b.results[s.id]?.status ?? "")).length;
-  return { total, done };
+  return { total, done, pct: groupPercent(b.steps, b.results) };
 }
 
 // ---------------------------------------------------------------- the lists on Home and Projects
