@@ -15,7 +15,7 @@ export type Asset = { id: string; name: string; mime: string | null };
 export type Hist = { revision: number; reason: string | null; at: string };
 
 type DB = { key: string; id?: string; type: string; text: string; resourceId: string | null; locator: string; qtyKind: "reference" | "additional"; quantity: string; captured: number | null; payload: Record<string, unknown> };
-type DC = { key: string; id?: string; kind: "check" | "reading"; text: string; required: boolean; unit: string; min: string; max: string };
+type DC = { key: string; id?: string; kind: "check" | "reading" | "count"; text: string; required: boolean; unit: string; min: string; max: string };
 let n = 0;
 const k = () => `k${++n}`;
 
@@ -64,7 +64,7 @@ export default function StepEditor({ step, steps, groups, resources, assets, his
     const doc = {
       title, instructions: instructions || null, notes: notes || null, est_minutes: est.trim() === "" ? null : Number(est), optional, group_id: groupId || null, requires,
       blocks: blocks.map((b) => ({ ...(b.id ? { id: b.id } : {}), type: b.type, text: b.text, payload: b.payload, resource_id: b.resourceId, locator: b.locator.trim() ? b.locator : null, quantity: b.quantity.trim() === "" ? null : Number(b.quantity), qty_kind: b.qtyKind, captured_revision: b.captured })),
-      checks: checks.map((c) => ({ ...(c.id ? { id: c.id } : {}), kind: c.kind, text: c.text, required: c.required, unit: c.kind === "reading" ? c.unit || null : null, min_value: c.kind === "reading" && c.min.trim() !== "" ? Number(c.min) : null, max_value: c.kind === "reading" && c.max.trim() !== "" ? Number(c.max) : null })),
+      checks: checks.map((c) => ({ ...(c.id ? { id: c.id } : {}), kind: c.kind, text: c.text, required: c.required, unit: c.kind === "reading" ? c.unit || null : null, min_value: (c.kind === "reading" || c.kind === "count") && c.min.trim() !== "" ? Number(c.min) : null, max_value: c.kind === "reading" && c.max.trim() !== "" ? Number(c.max) : null })),
     };
     if (Number.isNaN(doc.est_minutes as number)) { save.setError("Minutes must be a number."); return; }
     save.setError(null);
@@ -83,7 +83,7 @@ export default function StepEditor({ step, steps, groups, resources, assets, his
   const upd = <T extends { key: string }>(set: React.Dispatch<React.SetStateAction<T[]>>, key: string, patch: Partial<T>) => { set((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x))); touch(); };
   const move = <T,>(set: React.Dispatch<React.SetStateAction<T[]>>, i: number, d: number) => { set((l) => { const a = [...l]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; }); touch(); };
   const addBlock = (type: string, extra: Partial<DB> = {}) => { setBlocks((l) => [...l, { key: k(), type, text: "", resourceId: null, locator: "", qtyKind: "reference", quantity: "", captured: null, payload: {}, ...extra }]); touch(); };
-  const addCheck = (kind: "check" | "reading") => { setChecks((l) => [...l, { key: k(), kind, text: "", required: true, unit: kind === "reading" ? "mm" : "", min: "", max: "" }]); touch(); };
+  const addCheck = (kind: "check" | "reading" | "count") => { setChecks((l) => [...l, { key: k(), kind, text: "", required: true, unit: kind === "reading" ? "mm" : "", min: kind === "count" ? "6" : "", max: "" }]); touch(); };
 
   return (
     <section className="stack" aria-label="Step editor">
@@ -187,16 +187,19 @@ export default function StepEditor({ step, steps, groups, resources, assets, his
         {checks.map((c, i) => (
           <div key={c.key} className="bl-block">
             <div className="bl-block-h">
-              <span className="bl-kind">{c.kind === "reading" ? "Measurement" : "Check"}</span>
+              <span className="bl-kind">{c.kind === "reading" ? "Measurement" : c.kind === "count" ? "Counter" : "Check"}</span>
               <span className="bl-mini">
                 <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(setChecks, i, -1)}>↑</button>
                 <button type="button" aria-label="Move down" disabled={i === checks.length - 1} onClick={() => move(setChecks, i, 1)}>↓</button>
                 <button type="button" aria-label="Remove" onClick={() => { setChecks((l) => l.filter((x) => x.key !== c.key)); touch(); }}>×</button>
               </span>
             </div>
-            <input className="input" aria-label="Check text" value={c.text} onChange={(e) => upd(setChecks, c.key, { text: e.target.value })} placeholder={c.kind === "reading" ? "What to measure" : "What must be true"} />
+            <input className="input" aria-label="Check text" value={c.text} onChange={(e) => upd(setChecks, c.key, { text: e.target.value })} placeholder={c.kind === "reading" ? "What to measure" : c.kind === "count" ? "What to count, such as black grids printed" : "What must be true"} />
             <div className="row">
               <label className="inline-check"><input type="checkbox" checked={c.required} onChange={(e) => upd(setChecks, c.key, { required: e.target.checked })} /> Required to continue</label>
+              {c.kind === "count" && (
+                <label className="inline-check">Target <input className="input" style={{ width: 90 }} aria-label="Target count" inputMode="numeric" value={c.min} onChange={(e) => upd(setChecks, c.key, { min: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="6" /> pieces</label>
+              )}
               {c.kind === "reading" && (
                 <>
                   <input className="input" style={{ width: 90 }} aria-label="Unit" value={c.unit} onChange={(e) => upd(setChecks, c.key, { unit: e.target.value })} placeholder="Unit" />
@@ -221,6 +224,7 @@ export default function StepEditor({ step, steps, groups, resources, assets, his
         <button type="button" className="btn btn-sm" onClick={() => setPicker("drawing")}>Drawing</button>
         <button type="button" className="btn btn-sm" onClick={() => setPicker("code")}>Code revision</button>
         <button type="button" className="btn btn-sm" onClick={() => addCheck("check")}>Checklist item</button>
+        <button type="button" className="btn btn-sm" onClick={() => addCheck("count")}>Counter</button>
         <button type="button" className="btn btn-sm" onClick={() => addCheck("reading")}>Measurement</button>
         <button type="button" className="btn btn-sm" onClick={() => addBlock("troubleshooting")}>Troubleshooting</button>
         <button type="button" className="btn btn-sm" disabled title="Planned for Milestone 2">Pin diagram (M2)</button>

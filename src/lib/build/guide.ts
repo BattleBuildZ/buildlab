@@ -7,7 +7,7 @@ export const BLOCK_TYPES = ["text", "warning", "action", "resource", "media", "t
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
 export type DocBlock = { id: string; type: BlockType; text: string; resourceId?: string; locator?: string; payload?: Record<string, unknown> };
-export type DocCheck = { id: string; text: string; required: boolean; kind?: "check" | "reading"; unit?: string; min?: number; max?: number };
+export type DocCheck = { id: string; text: string; required: boolean; kind?: "check" | "reading" | "count"; unit?: string; min?: number; max?: number };
 export type DocStep = { id: string; title: string; group?: string; instructions?: string; optional?: boolean; requires: string[]; blocks: DocBlock[]; checks: DocCheck[] };
 export type DocResource = { id: string; kind: ResourceKind; title: string; path?: string; url?: string; content?: string };
 export type Doc = { sourceKey: string; projectTitle: string; resources: DocResource[]; steps: DocStep[]; unstructured?: boolean; warnings?: string[] };

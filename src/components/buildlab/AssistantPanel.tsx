@@ -21,7 +21,8 @@ const IMPORT_PROMPT = `Rewrite the text below as import-ready Markdown for Build
 - Use one # line for the project title, and later # lines for groups.
 - Make every ## line one step.
 - Use numbered lines (1. 2.) for actions.
-- Use "- [ ]" lines for anything to check or tick off, one per copy or item.
+- Use "- [ ]" lines for anything to check or tick off.
+- When a quantity is needed, such as 6 black grids, write ONE line ending in [x6], like "- [ ] Black grids printed [x6]". It becomes a counter with + and − buttons.
 - Start a line with "Warning:" for a warning, or "> Note:" for a note.
 - Put every measurement in both mm and in, like 16.60 mm (0.654 in).
 - Do not add anything that is not in the text.

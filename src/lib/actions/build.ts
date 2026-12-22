@@ -87,13 +87,14 @@ const blockSchema = z.object({
 });
 const checkSchema = z.object({
   id: z.string().uuid().optional(),
-  kind: z.enum(["check", "reading"]).default("check"),
+  kind: z.enum(["check", "reading", "count"]).default("check"),
   text: z.string().trim().min(1, "A check needs some text.").max(500),
   required: z.boolean().default(true),
   unit: z.string().trim().max(20).nullable().optional(),
   min_value: z.number().nullable().optional(),
   max_value: z.number().nullable().optional(),
-}).refine((c) => c.min_value == null || c.max_value == null || c.min_value <= c.max_value, "The smallest allowed reading is above the largest.");
+}).refine((c) => c.min_value == null || c.max_value == null || c.min_value <= c.max_value, "The smallest allowed reading is above the largest.")
+  .refine((c) => c.kind !== "count" || (c.min_value != null && Number.isInteger(c.min_value) && c.min_value >= 1 && c.min_value <= 9999), "A counter needs a whole number target from 1 to 9999.");
 const stepDoc = z.object({
   title: z.string().trim().min(1, "A step needs a title.").max(200).optional(),
   instructions: z.string().max(8000).nullable().optional(),

@@ -176,3 +176,5 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .card.section { border-radius: 18px; padding: 20px 22px; box-shadow: 0 2px 3px #20352704; }
 .bl-sec-h { display: flex; align-items: center; gap: 10px; }
 .bl-sec-h .bl-badge { width: 34px; height: 34px; }
+.ws-count { display: flex; align-items: center; gap: 12px; }
+.ws-count-n { font-size: 24px; min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }

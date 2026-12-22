@@ -45,7 +45,7 @@ export function parseReply(reply: string): Parsed {
 // ---------------------------------------------------------------- step_content
 export type CurrentStep = { title: string; revision: number; blocks: ExBlock[]; checks: ExCheck[] };
 type RpcBlock = { id: string; type: string; text: string; payload: Record<string, unknown>; resource_id: string | null; locator: string | null; quantity: number | null; qty_kind: string; captured_revision: number | null };
-type RpcCheck = { id: string; kind: "check" | "reading"; text: string; required: boolean; unit: string | null; min_value: number | null; max_value: number | null };
+type RpcCheck = { id: string; kind: "check" | "reading" | "count"; text: string; required: boolean; unit: string | null; min_value: number | null; max_value: number | null };
 const norm = (s: string) => s.trim().replace(/\s+/g, " ");
 
 // Builds the step document for v2_write_step. Resource and media blocks and measured readings are never touched: they keep their place and id.
@@ -61,14 +61,14 @@ export function stepContentDoc(cur: CurrentStep, p: StepContentProposal, newId: 
   const blocks = authored.slice();
   for (const { b, i } of keptB) blocks.splice(Math.min(i, blocks.length), 0, rpcBlock(b));
 
-  const keptC = cur.checks.map((c, i) => ({ c, i })).filter((x) => x.c.kind === "reading");
+  const keptC = cur.checks.map((c, i) => ({ c, i })).filter((x) => x.c.kind !== "check");
   const cpool = new Map<string, ExCheck[]>();
   for (const c of cur.checks) if (c.kind === "check") { const k = norm(c.text); cpool.set(k, [...(cpool.get(k) ?? []), c]); }
   const checks: RpcCheck[] = p.step.checks.map((nc) => {
     const hit = cpool.get(norm(nc.text))?.shift();
     return { id: hit?.id ?? newId(), kind: "check", text: nc.text, required: nc.required, unit: null, min_value: null, max_value: null };
   });
-  for (const { c, i } of keptC) checks.splice(Math.min(i, checks.length), 0, { id: c.id, kind: "reading", text: c.text, required: c.required, unit: c.unit, min_value: c.min, max_value: c.max });
+  for (const { c, i } of keptC) checks.splice(Math.min(i, checks.length), 0, { id: c.id, kind: c.kind === "count" ? "count" : "reading", text: c.text, required: c.required, unit: c.unit, min_value: c.min, max_value: c.max });
   return { ...(p.step.title ? { title: p.step.title } : {}), blocks, checks };
 }
 function rpcBlock(b: ExBlock): RpcBlock {
@@ -80,7 +80,7 @@ export function stepText(title: string, blocks: { type: string; text: string; re
   const out = [`Title: ${title}`, ""];
   for (const b of blocks) out.push(`[${b.type}] ${KEPT.has(b.type) ? (b.text || "(linked item, kept as is)") : b.text}`);
   if (checks.length) out.push("");
-  for (const c of checks) out.push(`${c.kind === "reading" ? "[reading]" : "[ ]"} ${c.text}${c.required ? "" : " (optional)"}`);
+  for (const c of checks) out.push(`${c.kind === "reading" ? "[reading]" : c.kind === "count" ? "[counter]" : "[ ]"} ${c.text}${c.required ? "" : " (optional)"}`);
   return out.join("\n");
 }
 export function proposedText(cur: CurrentStep, p: StepContentProposal): string {

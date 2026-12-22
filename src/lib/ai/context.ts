@@ -44,7 +44,7 @@ export function stepDetail(s: BuildStep, r: StepResult | undefined): string {
   if (r) out.push(`progress: ${r.status}${Object.keys(r.checks).length ? `, ${Object.values(r.checks).filter(Boolean).length} of ${s.checks.filter((c) => c.kind === "check").length} checks ticked` : ""}`);
   if (s.instructions) out.push(`instructions: ${oneLine(s.instructions, 1500)}`);
   s.blocks.forEach((b) => out.push(`- ${b.type}: ${oneLine(b.text, 700)}${b.resourceId ? " (linked resource)" : ""}`));
-  s.checks.forEach((c) => out.push(`- ${c.kind === "reading" ? "reading" : "check"}${c.required ? " (required)" : ""}: ${oneLine(c.text, 300)}${c.kind === "reading" ? ` [${c.min ?? "?"} to ${c.max ?? "?"} ${c.unit ?? ""}]` : ""}${r ? (c.kind === "check" ? (r.checks[c.id] ? " - ticked" : " - not ticked") : r.readings[c.id]?.value ? ` - entered ${r.readings[c.id].value}` : " - no reading") : ""}`));
+  s.checks.forEach((c) => out.push(`- ${c.kind === "reading" ? "reading" : c.kind === "count" ? "counter" : "check"}${c.required ? " (required)" : ""}: ${oneLine(c.text, 300)}${c.kind === "reading" ? ` [${c.min ?? "?"} to ${c.max ?? "?"} ${c.unit ?? ""}]` : c.kind === "count" ? ` [target ${c.min ?? "?"}]` : ""}${r ? (c.kind === "check" ? (r.checks[c.id] ? " - ticked" : " - not ticked") : r.readings[c.id]?.value ? (c.kind === "count" ? ` - counted ${r.readings[c.id].value}` : ` - entered ${r.readings[c.id].value}`) : (c.kind === "count" ? " - counted 0" : " - no reading")) : ""}`));
   if (s.notes) out.push(`notes: ${oneLine(s.notes, 600)}`);
   return out.join("\n");
 }

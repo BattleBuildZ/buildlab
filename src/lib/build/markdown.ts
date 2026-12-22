@@ -5,6 +5,8 @@ export const SPLIT_LABEL: Record<SplitRule, string> = { h1: "Each # heading is a
 
 const WARN = /^(?:\[!(?:warning|caution|danger|important)\]|\**\s*(?:warning|caution|danger)\s*\**\s*[:!-])\s*/i;
 const NOTE = /^(?:\[!note\]|\**\s*note\s*\**\s*:)\s*/i;
+// "- [ ] Black grids printed [x6]" is a counter with a target of 6.
+const COUNT_TAIL = /\s*\[\s*[x×]\s*(\d{1,4})\s*\]\s*$/i;
 const URL_LINE = /^<?(https?:\/\/[^\s>]+)>?$/i;
 
 // Reads a time or page out of a pasted link: ?t=95 or &t=1m35s, #page=4, #section.
@@ -122,7 +124,10 @@ function parseBody(lines: string[], step: DocStep, resources: DocResource[], war
     const num = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
     if (num) { flushPara(); flushList(); flushAction(); action = [num[2].trim()]; continue; }
     const chk = /^\s*[-*+]\s+\[( |x|X)\]\s+(.*)$/.exec(line);
-    if (chk) { flushPara(); flushList(); flushAction(); step.checks.push({ id: `${step.id}-c${++cn}`, text: chk[2].trim().slice(0, 480), required: true } as DocCheck); continue; }
+    if (chk) { flushPara(); flushList(); flushAction(); { const raw = chk[2].trim(); const ct = COUNT_TAIL.exec(raw); const n = ct ? Number(ct[1]) : 0;
+      if (ct && n >= 1 && n <= 9999) step.checks.push({ id: `${step.id}-c${++cn}`, text: raw.slice(0, ct.index).trim().slice(0, 480) || raw.slice(0, 480), required: true, kind: "count", min: n } as DocCheck);
+      else step.checks.push({ id: `${step.id}-c${++cn}`, text: raw.slice(0, 480), required: true } as DocCheck); }
+      continue; }
     const bul = /^\s*[-*+]\s+(.*)$/.exec(line);
     if (bul) { flushPara(); flushAction(); list.push(`• ${bul[1].trim()}`); continue; }
     const img = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/.exec(line.trim());

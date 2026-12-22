@@ -71,6 +71,19 @@ export default function Workshop({ build, initialId }: { build: BuildData; initi
   );
 }
 
+// A piece counter: the target comes from the step, the count is saved with the step's readings.
+function Counter({ text, required, target, value, onChange }: { text: string; required: boolean; target: number; value: string; onChange: (v: string) => void }) {
+  const n = Math.min(target, Math.max(0, Math.floor(Number(value)) || 0));
+  return (
+    <div className="ws-check ws-count" role="group" aria-label={`${text}: ${n} of ${target}`} style={{ cursor: "default", flexWrap: "wrap" }}>
+      <span style={{ flex: 1, minWidth: 180 }}>{text}{required ? " *" : ""}</span>
+      <button type="button" className="btn" style={{ minWidth: 56, minHeight: 56, fontSize: 28 }} aria-label={`One fewer: ${text}`} disabled={n <= 0} onClick={() => onChange(String(n - 1))}>−</button>
+      <strong className="ws-count-n" aria-live="polite">{n} of {target}</strong>
+      <button type="button" className="btn btn-primary" style={{ minWidth: 56, minHeight: 56, fontSize: 28 }} aria-label={`One more: ${text}`} disabled={n >= target} onClick={() => onChange(String(n + 1))}>+</button>
+    </div>
+  );
+}
+
 function StepView({ build, step, idx, total, steps, go }: { build: BuildData; step: BuildStep; idx: number; total: number; steps: BuildStep[]; go: (id: string) => void }) {
   const router = useRouter();
   const runId = build.runId as string;
@@ -124,6 +137,10 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
     setBlockedBy(null);
     complete.setError(null);
     if (!skipReason && !(await flush())) { complete.setError("Your latest ticks and readings could not be saved. Tap Retry next to “Not saved”, then try again."); return; }
+    if (!skipReason) {
+      const short = step.checks.find((c) => c.kind === "count" && c.required && Math.floor(Number(latest.current.readings[c.id] ?? "0") || 0) < (c.min ?? 0));
+      if (short) { complete.setError(`Not finished yet: ${short.text} is ${Math.floor(Number(latest.current.readings[short.id] ?? "0") || 0)} of ${short.min}.`); return; }
+    }
     complete.run(async () => {
       const r = await completeStep(runId, step.id, skipReason);
       if (!r.ok) { if (r.blockedBy) setBlockedBy(r.blockedBy); return r; }
@@ -190,7 +207,9 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
 
         {step.checks.length > 0 && (
           <section className="stack" aria-label="Checks"><h2>Checks</h2>
-            {step.checks.map((c) => c.kind === "reading" ? (
+            {step.checks.map((c) => c.kind === "count" ? (
+              <Counter key={c.id} text={c.text} required={c.required} target={c.min ?? 0} value={readings[c.id] ?? ""} onChange={(v) => { read(c.id, v); void flush(); }} />
+) : c.kind === "reading" ? (
               <div key={c.id} className="ws-check" style={{ cursor: "default", flexWrap: "wrap" }}>
                 <label htmlFor={`rd-${c.id}`} style={{ flex: 1, minWidth: 180 }}>{c.text}{c.required ? " *" : ""}{(c.min != null || c.max != null) && <span className="hint"> ({c.min ?? "…"} to {c.max ?? "…"} {c.unit ?? ""})</span>}</label>
                 <input id={`rd-${c.id}`} className="input" style={{ width: 140, fontSize: 20, minHeight: 52 }} inputMode="decimal" value={readings[c.id] ?? ""} onChange={(e) => read(c.id, e.target.value)} onBlur={() => void flush()} /> <span>{c.unit}</span>

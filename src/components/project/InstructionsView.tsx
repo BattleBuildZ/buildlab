@@ -165,7 +165,7 @@ function InstructionSteps({ build }: { build: BuildData }) {
                     {s.blocks.filter((b) => ["action", "warning", "text", "note"].includes(b.type) && b.text).map((b) => (
                       <p key={b.id}>{b.type === "action" ? `${++a}. ` : b.type === "warning" ? "Warning: " : ""}{b.text}</p>
                     ))}
-                    {s.checks.length ? <ul>{s.checks.map((c) => <li key={c.id}>☐ {c.text}{c.unit ? ` (${c.min ?? ""}${c.min != null || c.max != null ? " to " : ""}${c.max ?? ""} ${c.unit})` : ""}</li>)}</ul> : null}
+                    {s.checks.length ? <ul>{s.checks.map((c) => <li key={c.id}>☐ {c.kind === "count" ? `${c.min ?? ""} × ` : ""}{c.text}{c.kind === "reading" && c.unit ? ` (${c.min ?? ""}${c.min != null || c.max != null ? " to " : ""}${c.max ?? ""} ${c.unit})` : ""}</li>)}</ul> : null}
                   </div>
                 </li>
               );

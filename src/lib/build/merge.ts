@@ -3,7 +3,7 @@ import { between } from "./sortkey";
 
 // ---------------------------------------------------------------- what the project holds now (read by the server)
 export type ExBlock = { id: string; type: string; text: string; resourceId: string | null; locator: string; payload: Record<string, unknown>; quantity?: number | null; qtyKind?: string; captured?: number | null };
-export type ExCheck = { id: string; text: string; required: boolean; kind: "check" | "reading"; unit: string | null; min: number | null; max: number | null };
+export type ExCheck = { id: string; text: string; required: boolean; kind: "check" | "reading" | "count"; unit: string | null; min: number | null; max: number | null };
 export type ExStep = { id: string; revision: number; title: string; group: string | null; groupId: string | null; instructions: string | null; optional: boolean; archived: boolean; sortKey: string | null; blocks: ExBlock[]; checks: ExCheck[]; requires: string[] };
 export type ExResource = { id: string; kind: string; title: string; url: string | null; path: string | null; currentRevision: number; body: string | null; archived: boolean };
 export type MapRow = { type: "step" | "block" | "check" | "resource" | "group"; externalId: string; internalId: string; snapshot: unknown; digest: string | null };
