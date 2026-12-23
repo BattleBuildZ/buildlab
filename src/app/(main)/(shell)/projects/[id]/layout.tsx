@@ -5,6 +5,9 @@ import SetupNotice from "@/components/buildlab/SetupNotice";
 import { Meter } from "@/components/project/ui";
 import { Icon } from "@/components/buildlab/icons";
 import StageButtons from "@/components/buildlab/StageButton";
+import AskAssistant from "@/components/buildlab/workspace/AskAssistant";
+import ProjectBody from "@/components/buildlab/workspace/ProjectBody";
+import { aiFlag } from "@/lib/ai/providers";
 import { LOCKED_MESSAGE, MAX_ACTIVE, STAGE_LABEL, isLocked, stageOf } from "@/lib/projects";
 import { UUID, isSetup, loadBuild, progressOf } from "@/lib/server/build-data";
 import { tabsFor } from "@/lib/build/features";
@@ -30,6 +33,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
           <div className="bl-progress-text"><span>{done} of {total} steps done</span><span>{pct}%</span></div>
           <Meter done={pct} total={100} label={`${b.project.name} progress`} />
         </div>
+        {aiFlag() && <AskAssistant />}
         <Link href={`/projects/${id}#settings`} className="bl-gear" aria-label="Project settings"><Icon name="settings" /></Link>
       </div>
       <ProjectTabs projectId={id} tabs={tabsFor(b.project.features)} />
@@ -40,7 +44,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
         </section>
       )}
       {!isLocked(b.project.status) && stage && <div className="bl-stage-bar"><StageButtons projectId={id} status={b.project.status} full={full} small /></div>}
-      <div className="stack">{children}</div>
+      <ProjectBody>{children}</ProjectBody>
     </div>
   );
 }

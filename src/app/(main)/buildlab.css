@@ -291,3 +291,53 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .bd-empty-hint { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--ink-soft); pointer-events: none; }
 .bd-empty-hint b { color: var(--ink); font-size: 18px; }
 @media (max-width: 690px) { .bd-canvas { height: 68dvh; min-height: 360px; } .bd-btn { padding: 6px 9px; font-size: 13px; } .bd-save { text-align: left; } }
+/* AI workspace: conversation on the left, working area on the right, drawn inside the project page */
+.aw-page-hidden { display: none !important; }
+.aw-slot:empty { display: none; }
+.bl-ask { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.aw { display: flex; flex-direction: column; height: var(--aw-h, calc(100dvh - 100px)); min-height: 440px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.aw [hidden] { display: none !important; }
+.aw-grid { flex: 1; min-height: 0; display: grid; }
+.aw-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.aw-pane-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); }
+.aw-bar-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.aw-scroll { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
+.aw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.aw-chatcol { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.aw-top { flex: none; max-height: 42%; overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border-soft); }
+.aw-msgs { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; }
+.aw-compose { flex: none; padding: 10px 14px 12px; border-top: 1px solid var(--border-soft); background: var(--surface); max-height: 45%; overflow: auto; }
+.aw-compose .ai-compose { display: flex; flex-direction: column; gap: 6px; }
+.aw-divider, .aw .aw-divider { position: relative; cursor: col-resize; touch-action: none; background: var(--border-soft); display: flex; align-items: center; justify-content: center; }
+.aw-divider span { width: 4px; height: 44px; border-radius: 3px; background: #b9c4be; }
+.aw-divider:hover span, .aw-divider:focus-visible span, .aw-dragging .aw-divider span { background: var(--accent); }
+.aw-divider:focus-visible { outline: 3px solid var(--accent-line, #4a8a72); outline-offset: -2px; }
+.aw-dragging { user-select: none; cursor: col-resize; }
+.aw-dragging .aw-pane { pointer-events: none; }
+.aw-views { display: flex; gap: 4px; flex-wrap: wrap; }
+.aw-views button, .aw-phone-tabs button[role=tab] { min-height: 36px; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-weight: 650; cursor: pointer; }
+.aw-views button[aria-selected=true], .aw-phone-tabs button[aria-selected=true] { background: var(--accent-tint); border-color: var(--accent-line, #4a8a72); color: var(--accent); }
+.aw-empty { max-width: 420px; margin: 8vh auto 0; text-align: center; color: var(--ink-soft); }
+.aw-empty h2 { font-size: 20px; color: var(--ink); margin-bottom: 6px; }
+.aw-phone-tabs { display: none; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); align-items: center; }
+.aw-phone-tabs .aw-close { margin-left: auto; min-height: 36px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; font-weight: 650; cursor: pointer; }
+@media (max-width: 760px) {
+  .aw { border-radius: 12px; }
+  .aw-phone-tabs { display: flex; }
+  .aw-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .aw-divider, .aw-close-desktop { display: none !important; }
+  .aw-tab-chat .aw-right { display: none; }
+  .aw-tab-work .aw-left { display: none; }
+  .aw-pane-bar .btn[aria-pressed] { display: none; }
+}
+.ai-md { white-space: normal; }
+.md p { margin: 0 0 8px; } .md p:last-child, .md ul:last-child, .md ol:last-child, .md pre:last-child { margin-bottom: 0; }
+.md ul, .md ol { margin: 0 0 8px; padding-left: 22px; } .md li { margin: 2px 0; }
+.md-h { font-weight: 800; } .md-h1 { font-size: 18px; } .md-h2 { font-size: 16px; } .md-h3 { font-size: 15px; }
+.md code { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 5px; padding: 0 4px; font-size: .92em; }
+.md pre.md-code { overflow: auto; margin: 0 0 8px; padding: 10px; max-height: 320px; } .md pre code { background: none; border: 0; padding: 0; }
+.md blockquote { margin: 0 0 8px; padding: 2px 10px; border-left: 3px solid var(--accent-line, #4a8a72); color: var(--ink-soft); }
+.md a { color: var(--accent); overflow-wrap: anywhere; }
+.aw-opts summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); font-weight: 650; padding: 4px 0; }
+.aw-opts[open] { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 760px) { .bl-ask { display: none; } }

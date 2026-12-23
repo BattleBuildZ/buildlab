@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { aiApplyProposal, aiArchiveConversation, aiListConversations, aiLoadConversation, aiPanelStatus, aiPreviewProposal, aiRejectProposal, aiSend, aiSetConversation, aiUndoProposal } from "@/lib/actions/ai";
 import { ErrorLine, useRun } from "@/components/project/ui";
+import Markdown from "./Markdown";
+import Workspace from "./workspace/Workspace";
 import { diffLines } from "@/lib/build/diff";
+import { getWorkspaceOpen, setWorkspaceOpen, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow } from "@/lib/ai/ui-types";
 
@@ -39,7 +43,8 @@ export default function AssistantPanel() {
   const stepParam = sp.get("step");
   const stepId = stepParam && UUID.test(stepParam) ? stepParam : null;
   // Moving to another project starts the panel afresh, so a conversation can never be shown against the wrong project.
-  const [open, setOpen] = useState(false);
+  const open = useWorkspaceOpen();
+  const setOpen = (f: (o: boolean) => boolean) => setWorkspaceOpen(f(getWorkspaceOpen()));
   return <Panel key={projectId ?? "none"} projectId={projectId} stepId={stepId} open={open} setOpen={setOpen} />;
 }
 
@@ -107,99 +112,141 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   const lastManifest = [...(detail?.messages ?? [])].reverse().find((m) => m.manifest)?.manifest ?? null;
   const convMode = mode;
 
+  const slot = useWorkspaceSlot();
+  const inWorkspace = open && !!slot;
+  const notices = (
+    <>
+      {!status && <p className="hint">Loading…</p>}
+      {status && status.state !== "ready" && <p className="hint" role="status">{status.reason}</p>}
+      {ready && !projectId && <p className="hint">Open a project to ask about it. The assistant works inside one project at a time.</p>}
+      {ready && projectId && ready.problem && (
+        <div className="ai-problem" role="status">{ready.problem} <Link href="/settings">Settings</Link></div>
+      )}
+      <ErrorLine error={loadErr} />
+    </>
+  );
+  const controls = projectId && ready ? (
+    <>
+      <div className="ai-row">
+        <label className="label" htmlFor="ai-conv">Conversation</label>
+        <select id="ai-conv" className="input" value={active ?? ""} onChange={(e) => { setActive(e.target.value || null); setNotice(null); }}>
+          <option value="">{stepId ? "New conversation" : "New conversation about the project"}</option>
+          {here.length > 0 && <optgroup label={stepId ? "About this step" : "About the whole project"}>{here.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</optgroup>}
+          {others.length > 0 && <optgroup label="Other conversations in this project">{others.map((c) => <option key={c.id} value={c.id}>{c.stepId ? "Step: " : ""}{c.title}</option>)}</optgroup>}
+        </select>
+      </div>
+      {!active && stepId && (
+        <fieldset className="ai-row" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label">This conversation is about</legend>
+          <div className="chips">
+            <label className="inline-check"><input type="radio" name="ai-scope" checked={scope === "step"} onChange={() => setScopeChoice("step")} /> The step I have open</label>
+            <label className="inline-check"><input type="radio" name="ai-scope" checked={scope === "project"} onChange={() => setScopeChoice("project")} /> The whole project</label>
+          </div>
+        </fieldset>
+      )}
+      {detail && <p className="hint">{detail.conv.stepId ? "This conversation is tied to one step." : "This conversation is about the whole project."} <button type="button" className="linklike" onClick={() => { const id = active!; void aiArchiveConversation(id).then((r) => { if (r.ok) { setActive(null); reload(); } else setLoadErr(r.error); }); }}>Archive it</button></p>}
+
+      {inWorkspace ? (
+        <details className="aw-opts">
+          <summary>Permission: {MODE_LABEL[convMode]} · Explain at: {LEVEL_LABEL[level]}</summary>
+          <div className="ai-row two">
+        <div><label className="label" htmlFor="ai-mode">Permission</label>
+          <select id="ai-mode" className="input" value={convMode} onChange={(e) => changeMode(e.target.value as Mode)}>
+            {MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
+          </select></div>
+        <div><label className="label" htmlFor="ai-level">Explain at</label>
+          <select id="ai-level" className="input" value={level} onChange={(e) => changeLevel(e.target.value as Level)}>
+            {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
+          </select></div>
+      </div>
+      <p className="hint" data-testid="ai-mode-help">{MODE_HELP[convMode]}</p>
+        </details>
+      ) : (
+        <>
+        <div className="ai-row two">
+        <div><label className="label" htmlFor="ai-mode">Permission</label>
+          <select id="ai-mode" className="input" value={convMode} onChange={(e) => changeMode(e.target.value as Mode)}>
+            {MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
+          </select></div>
+        <div><label className="label" htmlFor="ai-level">Explain at</label>
+          <select id="ai-level" className="input" value={level} onChange={(e) => changeLevel(e.target.value as Level)}>
+            {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
+          </select></div>
+      </div>
+      <p className="hint" data-testid="ai-mode-help">{MODE_HELP[convMode]}</p>
+        </>
+      )}
+    </>
+  ) : null;
+  const messages = projectId && ready ? (
+    <>
+      <div className="ai-msgs" aria-live="polite" aria-label="Messages">
+        {detail?.messages.map((m) => (
+          <div key={m.id} className={`ai-msg ${m.role}`}>
+            <div className="ai-who">{m.role === "user" ? "You" : "Assistant"}</div>
+            {m.role === "user" ? <div className="ai-text">{m.content}</div> : <div className="ai-text ai-md"><Markdown text={m.content} /></div>}
+            {detail.proposals.filter((p) => p.messageId === m.id).map((p) => (
+              <ProposalCard key={p.id} p={p} mode={detail.conv.mode} onChanged={() => { reload(); router.refresh(); }} />
+            ))}
+          </div>
+        ))}
+        {!detail && canAsk && (
+          <div className="ai-quick">
+            <p className="hint">Ask anything about {stepId && scope === "step" ? "this step" : "this project"}. Try:</p>
+            {(stepId && scope === "step" ? QUICK_STEP : QUICK_PROJECT).map((q) => <button key={q} type="button" className="btn btn-sm" onClick={() => setText(q)}>{q}</button>)}
+            <button type="button" className="btn btn-sm" onClick={() => { setText(IMPORT_PROMPT); document.getElementById("ai-text")?.focus(); }}>{IMPORT_LABEL}</button>
+          </div>
+        )}
+        {thinking && <div className="ai-msg assistant" role="status">Thinking…</div>}
+        <div ref={tail} />
+      </div>
+      {notice && <div className="ai-problem" role="status" data-testid="ai-notice">{notice}</div>}
+      <ErrorLine error={send.error} />
+    </>
+  ) : null;
+  const compose = projectId && ready ? (
+    <>
+      <form className="ai-compose" onSubmit={(e) => { e.preventDefault(); void submit(text); }}>
+        <label className="label" htmlFor="ai-text">Your question</label>
+        <textarea id="ai-text" className="input" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} disabled={!canAsk || send.pending}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(text); } }} />
+        <div className="ai-row">
+          <button type="submit" className="btn btn-primary" disabled={!canAsk || send.pending || !text.trim()}>{send.pending ? "Sending…" : "Send"}</button>
+          <span className="hint">Your project details are sent to {ready.provider === "mock" ? "the built-in test provider (nothing leaves this computer)" : ready.provider === "anthropic" ? "Anthropic" : "OpenAI"} to answer.</span>
+        </div>
+      </form>
+      {lastManifest && (
+        <details className="ai-seen"><summary>What the assistant could see</summary>
+          <ul>{lastManifest.map((m) => <li key={m.section}>{m.section}: {m.included}{m.total !== m.included ? ` of ${m.total}` : ""}{m.note ? ` (${m.note})` : ""}</li>)}</ul>
+        </details>
+      )}
+    </>
+  ) : null;
+  const usage = ready ? <span className="hint" data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span> : null;
+
   return (
     <>
       {!open && <button type="button" className="ai-fab" aria-expanded={false} aria-controls="ai-panel" onClick={() => setOpen(() => true)}>Assistant</button>}
-      {open && (
+      {open && !inWorkspace && (
         <aside id="ai-panel" className="ai-panel" role="complementary" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape") setOpen(() => false); }}>
           <div className="ai-head">
             <strong>Build Assistant</strong>
             <button type="button" className="btn btn-sm" aria-expanded={true} aria-controls="ai-panel" onClick={() => setOpen(() => false)}>Close assistant</button>
-            {ready && <span className="hint" data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span>}
+            {usage}
           </div>
-
-          {!status && <p className="hint">Loading…</p>}
-          {status && status.state !== "ready" && <p className="hint" role="status">{status.reason}</p>}
-          {ready && !projectId && <p className="hint">Open a project to ask about it. The assistant works inside one project at a time.</p>}
-          {ready && projectId && ready.problem && (
-            <div className="ai-problem" role="status">{ready.problem} <Link href="/settings">Settings</Link></div>
-          )}
-          <ErrorLine error={loadErr} />
-
-          {projectId && ready && (
-            <>
-              <div className="ai-row">
-                <label className="label" htmlFor="ai-conv">Conversation</label>
-                <select id="ai-conv" className="input" value={active ?? ""} onChange={(e) => { setActive(e.target.value || null); setNotice(null); }}>
-                  <option value="">{stepId ? "New conversation" : "New conversation about the project"}</option>
-                  {here.length > 0 && <optgroup label={stepId ? "About this step" : "About the whole project"}>{here.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</optgroup>}
-                  {others.length > 0 && <optgroup label="Other conversations in this project">{others.map((c) => <option key={c.id} value={c.id}>{c.stepId ? "Step: " : ""}{c.title}</option>)}</optgroup>}
-                </select>
-              </div>
-              {!active && stepId && (
-                <fieldset className="ai-row" style={{ border: 0, padding: 0, margin: 0 }}>
-                  <legend className="label">This conversation is about</legend>
-                  <div className="chips">
-                    <label className="inline-check"><input type="radio" name="ai-scope" checked={scope === "step"} onChange={() => setScopeChoice("step")} /> The step I have open</label>
-                    <label className="inline-check"><input type="radio" name="ai-scope" checked={scope === "project"} onChange={() => setScopeChoice("project")} /> The whole project</label>
-                  </div>
-                </fieldset>
-              )}
-              {detail && <p className="hint">{detail.conv.stepId ? "This conversation is tied to one step." : "This conversation is about the whole project."} <button type="button" className="linklike" onClick={() => { const id = active!; void aiArchiveConversation(id).then((r) => { if (r.ok) { setActive(null); reload(); } else setLoadErr(r.error); }); }}>Archive it</button></p>}
-
-              <div className="ai-row two">
-                <div><label className="label" htmlFor="ai-mode">Permission</label>
-                  <select id="ai-mode" className="input" value={convMode} onChange={(e) => changeMode(e.target.value as Mode)}>
-                    {MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
-                  </select></div>
-                <div><label className="label" htmlFor="ai-level">Explain at</label>
-                  <select id="ai-level" className="input" value={level} onChange={(e) => changeLevel(e.target.value as Level)}>
-                    {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
-                  </select></div>
-              </div>
-              <p className="hint" data-testid="ai-mode-help">{MODE_HELP[convMode]}</p>
-
-              <div className="ai-msgs" aria-live="polite" aria-label="Messages">
-                {detail?.messages.map((m) => (
-                  <div key={m.id} className={`ai-msg ${m.role}`}>
-                    <div className="ai-who">{m.role === "user" ? "You" : "Assistant"}</div>
-                    <div className="ai-text">{m.content}</div>
-                    {detail.proposals.filter((p) => p.messageId === m.id).map((p) => (
-                      <ProposalCard key={p.id} p={p} mode={detail.conv.mode} onChanged={() => { reload(); router.refresh(); }} />
-                    ))}
-                  </div>
-                ))}
-                {!detail && canAsk && (
-                  <div className="ai-quick">
-                    <p className="hint">Ask anything about {stepId && scope === "step" ? "this step" : "this project"}. Try:</p>
-                    {(stepId && scope === "step" ? QUICK_STEP : QUICK_PROJECT).map((q) => <button key={q} type="button" className="btn btn-sm" onClick={() => setText(q)}>{q}</button>)}
-                    <button type="button" className="btn btn-sm" onClick={() => { setText(IMPORT_PROMPT); document.getElementById("ai-text")?.focus(); }}>{IMPORT_LABEL}</button>
-                  </div>
-                )}
-                {thinking && <div className="ai-msg assistant" role="status">Thinking…</div>}
-                <div ref={tail} />
-              </div>
-              {notice && <div className="ai-problem" role="status" data-testid="ai-notice">{notice}</div>}
-              <ErrorLine error={send.error} />
-
-              <form className="ai-compose" onSubmit={(e) => { e.preventDefault(); void submit(text); }}>
-                <label className="label" htmlFor="ai-text">Your question</label>
-                <textarea id="ai-text" className="input" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} disabled={!canAsk || send.pending}
-                  onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(text); } }} />
-                <div className="ai-row">
-                  <button type="submit" className="btn btn-primary" disabled={!canAsk || send.pending || !text.trim()}>{send.pending ? "Sending…" : "Send"}</button>
-                  <span className="hint">Your project details are sent to {ready.provider === "mock" ? "the built-in test provider (nothing leaves this computer)" : ready.provider === "anthropic" ? "Anthropic" : "OpenAI"} to answer.</span>
-                </div>
-              </form>
-              {lastManifest && (
-                <details className="ai-seen"><summary>What the assistant could see</summary>
-                  <ul>{lastManifest.map((m) => <li key={m.section}>{m.section}: {m.included}{m.total !== m.included ? ` of ${m.total}` : ""}{m.note ? ` (${m.note})` : ""}</li>)}</ul>
-                </details>
-              )}
-            </>
-          )}
+          {notices}{controls}{messages}{compose}
         </aside>
       )}
+      {inWorkspace && createPortal(
+        <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) setOpen(() => false); }}>
+          <Workspace onClose={() => setOpen(() => false)} views={[]} left={
+            <div className="aw-chatcol">
+              <div className="aw-top">{usage}{notices}{controls}</div>
+              <div className="aw-msgs">{messages}</div>
+              <div className="aw-compose">{compose}</div>
+            </div>
+          } />
+        </div>, slot)}
     </>
   );
 }
