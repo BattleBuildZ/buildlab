@@ -205,7 +205,7 @@ export default function BuildEditor({ build, assets, history, selectedId, newMod
               <button type="button" className="btn btn-sm" disabled={act.pending} onClick={() => act.run(() => setStepArchived(selected.id, true), () => { say({ msg: `Archived “${selected.title}”.`, undo: () => act.run(() => setStepArchived(selected.id, false), () => { setToast(null); select(selected.id); refresh(); }) }); select(null); refresh(); })}>Archive</button>
               <Link className="btn btn-sm" href={`/projects/${build.project.id}/workshop?step=${selected.id}`}><Icon name="play" size={16} />Open in Workshop Mode</Link>
             </div>
-            <StepEditor key={`${selected.id}:${selected.revision}`} step={selected} steps={build.steps} groups={build.groups} resources={build.resources} assets={assets} history={history} projectId={build.project.id} onSaved={refresh} />
+            <StepEditor key={`${selected.id}:${selected.revision}`} step={selected} steps={build.steps} groups={build.groups} resources={build.resources} assets={assets} history={history} projectId={build.project.id} onSaved={refresh} inventory={build.inventory} />
           </div>
         ) : (
           <div className="empty"><h2>{live.length ? "Pick a step to edit" : "Start your instructions"}</h2><p>{live.length ? "Choose a step above." : "Add a step, paste a guide, or start from a template."}</p></div>

@@ -9,6 +9,7 @@ const GLOBAL = [
   { href: "/", label: "Home", exact: true },
   { href: "/projects", label: "Projects" },
   { href: "/workshop", label: "Workshop" },
+  { href: "/inventory", label: "Inventory" },
   { href: "/library", label: "Library" },
   { href: "/settings", label: "Settings" },
 ];

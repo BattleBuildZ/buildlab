@@ -414,14 +414,26 @@ export async function moveCursor(runId: string, stepId: string): Promise<ActionR
   return r.error ? rpcFail(r.error) : { ok: true };
 }
 
-export async function completeStep(runId: string, stepId: string, skipReason?: string): Promise<ActionResult<{ next: string | null }> & { blockedBy?: string }> {
+export async function completeStep(runId: string, stepId: string, skipReason?: string): Promise<ActionResult<{ next: string | null; inventory?: string }> & { blockedBy?: string }> {
   const g = await gate(); if (!g.ok) return g;
   if (!id.safeParse(runId).success || !id.safeParse(stepId).success) return fail("Unknown step.");
   const r = await g.supabase.rpc("v2_complete_step", { p_run: runId, p_step: stepId, p_skip_reason: skipReason?.trim() || null });
   if (r.error) { const m = rpcMessage(r.error); return { ok: false, error: m.message, blockedBy: m.detail && UUID.test(m.detail) ? m.detail : undefined }; }
   const pid = await projectOf(g.supabase, "build_runs", runId);
+  // Take what the step lists from inventory. This never blocks or undoes the step: before the inventory SQL is run, or
+  // if anything goes wrong here, the step is still done and nothing is taken.
+  let inventory: string | undefined;
+  if (!skipReason?.trim()) {
+    try {
+      const inv = await g.supabase.rpc("inventory_apply_step", { p_run: runId, p_step: stepId });
+      const list = Array.isArray(inv.data) ? (inv.data as { name: string; wanted: number; taken: number; error?: string }[]) : [];
+      const short = list.filter((x) => x.error || x.taken < x.wanted);
+      if (short.length) inventory = short.map((x) => (x.error ? `${x.name}: not taken (${x.error})` : `${x.name}: took ${x.taken} of ${x.wanted}`)).join("; ");
+      if (list.length) revalidatePath("/inventory");
+    } catch { /* inventory is optional */ }
+  }
   refresh(pid ?? undefined);
-  return { ok: true, data: { next: (r.data as { next_step_id: string | null }).next_step_id } };
+  return { ok: true, data: { next: (r.data as { next_step_id: string | null }).next_step_id, inventory } as { next: string | null; inventory?: string } };
 }
 
 export async function reopenStep(runId: string, stepId: string): Promise<ActionResult> {
@@ -429,6 +441,7 @@ export async function reopenStep(runId: string, stepId: string): Promise<ActionR
   if (!id.safeParse(runId).success || !id.safeParse(stepId).success) return fail("Unknown step.");
   const r = await g.supabase.rpc("v2_reopen_step", { p_run: runId, p_step: stepId });
   if (r.error) return rpcFail(r.error);
+  try { const u = await g.supabase.rpc("inventory_undo_step", { p_run: runId, p_step: stepId }); if (!u.error) revalidatePath("/inventory"); } catch { /* inventory is optional */ }
   const pid = await projectOf(g.supabase, "build_runs", runId);
   refresh(pid ?? undefined);
   return { ok: true };

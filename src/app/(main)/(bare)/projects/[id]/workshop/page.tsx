@@ -11,7 +11,7 @@ export default async function WorkshopPage({ params, searchParams }: { params: P
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID.test(id)) notFound();
-  const b = await loadBuild(await createClient(), id);
+  const b = await loadBuild(await createClient(), id, { inventory: true });
   if (!b) notFound();
   if (isSetup(b)) return <SetupNotice />;
   const wanted = sp.step && b.steps.some((s) => s.id === sp.step) ? sp.step : null;

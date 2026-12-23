@@ -49,7 +49,7 @@ export function Logo() {
   );
 }
 
-export const NAV_ICON: Record<string, IconName> = { Home: "home", Projects: "folder", Workshop: "tools", Library: "books", Settings: "settings" };
+export const NAV_ICON: Record<string, IconName> = { Home: "home", Projects: "folder", Workshop: "tools", Inventory: "box", Library: "books", Settings: "settings" };
 export const TAB_ICON: Record<Tab, IconName> = { overview: "tiles", design: "ruler", components: "parts", wiring: "chip", code: "code", build: "list", testing: "check", files: "folder" };
 
 // Pastel backgrounds for icon tiles.

@@ -8,6 +8,7 @@ import Modal from "@/components/Modal";
 import { BambuButton, DownloadButton } from "@/components/project/ModelOpen";
 import { ErrorLine, Meter, useRun } from "@/components/project/ui";
 import { describeLocator, parseLocator } from "@/lib/build/guide";
+import { fmtQty } from "@/lib/inventory";
 import { checksFraction, groupPercent, toPercent } from "@/lib/build/progress";
 import type { BuildData, StepResult, BuildStep } from "@/lib/build/types";
 
@@ -21,6 +22,7 @@ export default function Workshop({ build, initialId }: { build: BuildData; initi
   const [currentId, setCurrentId] = useState<string | null>(initialId ?? steps[0]?.id ?? null);
   const start = useRun();
   const [full, setFull] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => { const h = () => setFull(!!document.fullscreenElement); document.addEventListener("fullscreenchange", h); return () => document.removeEventListener("fullscreenchange", h); }, []);
   const toggleFull = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* not allowed here; the page still works */ } };
 
@@ -68,7 +70,8 @@ export default function Workshop({ build, initialId }: { build: BuildData; initi
         <div style={{ width: 160 }}><Meter done={groupPercent(steps, build.results)} total={100} label="Build progress" /></div>
         <button type="button" className="btn btn-sm" onClick={toggleFull} aria-pressed={full}>{full ? "Leave full screen" : "Full screen"}</button>
       </header>
-      <StepView key={step.id} build={build} step={step} idx={idx} total={total} steps={steps} go={go} />
+      {notice && <div className="ws-warn" role="status" style={{ margin: "8px 16px" }}><strong>Inventory. </strong>{notice} <button type="button" className="btn btn-sm" onClick={() => setNotice(null)}>Dismiss</button></div>}
+      <StepView key={step.id} build={build} step={step} idx={idx} total={total} steps={steps} go={go} notify={setNotice} />
     </div>
   );
 }
@@ -86,7 +89,7 @@ function Counter({ text, required, target, value, onChange }: { text: string; re
   );
 }
 
-function StepView({ build, step, idx, total, steps, go }: { build: BuildData; step: BuildStep; idx: number; total: number; steps: BuildStep[]; go: (id: string) => void }) {
+function StepView({ build, step, idx, total, steps, go, notify }: { build: BuildData; step: BuildStep; idx: number; total: number; steps: BuildStep[]; go: (id: string) => void; notify: (m: string | null) => void }) {
   const router = useRouter();
   const runId = build.runId as string;
   const result = build.results[step.id];
@@ -151,7 +154,7 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
       const r = await completeStep(runId, step.id, skipReason);
       if (!r.ok) { if (r.blockedBy) setBlockedBy(r.blockedBy); return r; }
       return r;
-    }, (d) => { setSkipping(false); setSkipWhy(""); router.refresh(); if (d?.next) go(d.next); });
+    }, (d) => { setSkipping(false); setSkipWhy(""); notify(d?.inventory ? `Not everything was available: ${d.inventory}.` : null); router.refresh(); if (d?.next) go(d.next); });
   }
 
   const warnings = step.blocks.filter((b) => b.type === "warning");
@@ -227,6 +230,17 @@ function StepView({ build, step, idx, total, steps, go }: { build: BuildData; st
             return <p key={b.id} className="prewrap" style={{ fontSize: 18 }}>{b.text}</p>;
           })}
         </section>
+
+        {(build.inventory?.links[step.id] ?? []).length > 0 && (
+          <section className="stack" aria-label="Uses from inventory"><h2>Uses from inventory</h2>
+            <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {(build.inventory?.links[step.id] ?? []).map((l) => (
+                <li key={l.id} className="ws-ref"><strong>{fmtQty(l.quantity)} {l.unit} {l.name}</strong><span className="hint">{fmtQty(l.onHand)} {l.unit} on hand{l.onHand !== null && l.quantity > l.onHand ? " · not enough: it will take what is left" : ""}</span></li>
+              ))}
+            </ul>
+            <p className="hint">{finished ? "Taken from your inventory when this step was finished. Reopening it puts it back." : "Taken from your inventory when you complete this step."}</p>
+          </section>
+        )}
 
         {step.checks.length > 0 && (
           <section className="stack" aria-label="Checks"><h2>Checks</h2>

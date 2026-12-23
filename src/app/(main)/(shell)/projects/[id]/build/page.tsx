@@ -11,7 +11,7 @@ export default async function BuildPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
-  const b = await loadBuild(supabase, id, { archived: true });
+  const b = await loadBuild(supabase, id, { archived: true, inventory: true });
   if (!b || isSetup(b)) return null;
   const selectedId = sp.step && UUID.test(sp.step) ? sp.step : null;
   let history: Hist[] = [];

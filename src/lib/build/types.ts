@@ -1,4 +1,5 @@
 import type { Feature, Preset } from "./features";
+import type { InvStepData } from "@/lib/inventory";
 import type { ExBlock, ExCheck } from "./merge";
 
 // What the screens are given. Plain data only, so it can cross from the server to the browser.
@@ -15,4 +16,5 @@ export type BuildData = {
   project: ProjectInfo; groups: BuildGroup[]; steps: BuildStep[]; resources: StepResource[];
   runId: string | null; results: Record<string, StepResult>; cursor: string | null;
   notes: Record<string, { notes: number; issues: number }>; keysReady: boolean;
+  inventory?: InvStepData | null;
 };

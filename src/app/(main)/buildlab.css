@@ -153,7 +153,8 @@ body:has(.ws) .ai-fab { bottom: 96px; }
   .bl-brand { order: 1; font-size: 22px; }
   .bl-avatar { order: 2; margin-left: auto; }
   .bl-nav { order: 3; flex: 1 1 100%; justify-content: space-between; }
-  .bl-nav a { flex: 1 1 0; justify-content: center; padding: 6px 4px; }
+  .bl-nav { flex-wrap: nowrap; }
+  .bl-nav a { flex: 1 1 0; justify-content: center; padding: 6px 2px; font-size: 11.5px; min-width: 0; }
   .bl-heading { gap: 10px; }
   .bl-title { flex: 1 1 0; }
   .bl-gear { order: 2; }
@@ -190,3 +191,5 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .bl-stat b { font-size: 26px; line-height: 1.1; }
 .bl-stat span { font-size: 13px; color: var(--ink-soft); font-weight: 650; }
 .bl-stat small { font-size: 12px; color: var(--ink-soft); }
+.inv-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+@media (max-width: 690px) { .inv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

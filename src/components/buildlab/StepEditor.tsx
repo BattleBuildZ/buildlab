@@ -1,5 +1,7 @@
 "use client";
 
+import StepInventoryPanel from "./StepInventoryPanel";
+import type { InvStepData } from "@/lib/inventory";
 import { BambuButton } from "@/components/project/ModelOpen";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,8 +28,8 @@ const RESOURCE_KINDS: Record<string, string[]> = { photo: ["image"], video: ["vi
 const KIND_HINT: Record<string, string> = { photo: "Photo", video: "Video", pdf: "PDF", file: "File or link", drawing: "Drawing", code: "Code revision" };
 const LOC_HINT: Record<string, string> = { video: "t=1:30-2:00", pdf: "page=4", code: "lines=10-20", image: "", file: "section=wiring" };
 
-export default function StepEditor({ step, steps, groups, resources, assets, history, projectId, onSaved }: {
-  step: BuildStep; steps: BuildStep[]; groups: BuildGroup[]; resources: StepResource[]; assets: Asset[]; history: Hist[]; projectId: string; onSaved: () => void;
+export default function StepEditor({ step, steps, groups, resources, assets, history, projectId, onSaved, inventory }: {
+  step: BuildStep; steps: BuildStep[]; groups: BuildGroup[]; resources: StepResource[]; assets: Asset[]; history: Hist[]; projectId: string; onSaved: () => void; inventory?: InvStepData | null;
 }) {
   const save = useRun();
   const [title, setTitle] = useState(step.title);
@@ -233,6 +235,8 @@ export default function StepEditor({ step, steps, groups, resources, assets, his
         <button type="button" className="btn btn-sm" disabled title="Planned for Milestone 2">Saved 3D view (M2)</button>
         <button type="button" className="btn btn-sm" disabled title="Planned for Milestone 2">Exploded view (M2)</button>
       </div>
+
+      <StepInventoryPanel projectId={projectId} stepId={step.id} inventory={inventory} />
 
       <div className="field">
         <label htmlFor="bl-step-notes">Private notes</label>

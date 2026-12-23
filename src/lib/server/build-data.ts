@@ -1,4 +1,5 @@
 import { groupPercent } from "@/lib/build/progress";
+import { loadStepInventory } from "@/lib/server/inventory-data";
 import { featuresForPresets, isFeature, isPreset, type Feature, type Preset } from "@/lib/build/features";
 import { formatLocator, type Locator } from "@/lib/build/guide";
 import type { ExBlock, ExCheck, ExResource, ExStep, ImportState, MapRow } from "@/lib/build/merge";
@@ -16,7 +17,7 @@ type Err = { code?: string; message?: string; details?: string | null } | null;
 export type Missing = { setup: true };
 
 // Reads the whole build for a project. Returns null when the project does not exist, or { setup: true } when migration 0012 is not applied.
-export async function loadBuild(supabase: Supa, projectId: string, opts: { archived?: boolean } = {}): Promise<BuildData | Missing | null> {
+export async function loadBuild(supabase: Supa, projectId: string, opts: { archived?: boolean; inventory?: boolean } = {}): Promise<BuildData | Missing | null> {
   if (!UUID.test(projectId)) return null;
   const { data: p } = await supabase.from("projects").select("id,name,description,status").eq("id", projectId).is("deleted_at", null).maybeSingle();
   if (!p) return null;
@@ -90,7 +91,8 @@ export async function loadBuild(supabase: Supa, projectId: string, opts: { archi
   }
   const notes: BuildData["notes"] = {};
   for (const n of nt.data ?? []) { const e = (notes[n.step_id] ??= { notes: 0, issues: 0 }); if (n.kind === "issue") e.issues++; else e.notes++; }
-  return { project, groups, steps, resources, runId, results, cursor, notes, keysReady };
+  const inventory = opts.inventory ? await loadStepInventory(supabase, projectId).catch(() => null) : null;
+  return { project, groups, steps, resources, runId, results, cursor, notes, keysReady, inventory };
 }
 export const isSetup = (b: BuildData | Missing | null): b is Missing => !!b && "setup" in b;
 
