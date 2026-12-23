@@ -51,6 +51,8 @@ export default async function Overview({ params, searchParams }: { params: Promi
         </div>
         {total === 0
           ? <Link className="btn btn-primary bl-cta" href={`/projects/${id}/build?new=1`}>Add first step</Link>
+          : b.project.status === "planning"
+            ? <Link className="btn bl-cta" href={`/projects/${id}/build`}>Plan the steps (Backlog)</Link>
           : finished
             ? <Link className="btn bl-cta" href={`/projects/${id}/build`}>All steps done. Review the build</Link>
             : <Link className="btn btn-primary bl-cta" href={`/projects/${id}/workshop`}><Icon name="play" size={18} />Resume “{next!.title}” in Workshop Mode</Link>}

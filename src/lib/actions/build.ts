@@ -11,6 +11,7 @@ import { parseLocator } from "@/lib/build/guide";
 import type { PlanView } from "@/lib/build/merge";
 import { between, keyAt } from "@/lib/build/sortkey";
 import { wouldLoop } from "@/lib/build/phases";
+import { LOCKED_MESSAGE, isLocked } from "@/lib/projects";
 
 const id = z.string().uuid("Unknown item.");
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -27,6 +28,16 @@ const rpcFail = (e: Pg) => { const m = rpcMessage(e); return fail(m.message); };
 async function projectOf(supabase: Supa, table: "build_steps" | "resources" | "build_runs" | "import_batches", rowId: string): Promise<string | null> {
   const { data } = await supabase.from(table).select("project_id").eq("id", rowId).maybeSingle();
   return data?.project_id ?? null;
+}
+
+// Backlog projects keep planning open but cannot be built until they are started (Home > Start project).
+async function lockedProject(supabase: Supa, projectId: string | null): Promise<string | null> {
+  if (!projectId) return null;
+  const { data } = await supabase.from("projects").select("status").eq("id", projectId).maybeSingle();
+  return data && isLocked(data.status) ? LOCKED_MESSAGE : null;
+}
+async function lockedRun(supabase: Supa, runId: string): Promise<string | null> {
+  return lockedProject(supabase, await projectOf(supabase, "build_runs", runId));
 }
 
 /* ------------------------------------------------------------------ projects */
@@ -392,6 +403,7 @@ export async function undoImport(batchId: string): Promise<ActionResult> {
 export async function startBuildRun(projectId: string): Promise<ActionResult<{ runId: string }>> {
   const g = await gate(); if (!g.ok) return g;
   if (!id.safeParse(projectId).success) return fail("Unknown project.");
+  const lk = await lockedProject(g.supabase, projectId); if (lk) return fail(lk);
   const r = await g.supabase.rpc("v2_primary_run", { p_project: projectId });
   if (r.error || !r.data) return rpcFail(r.error);
   refresh(projectId);
@@ -402,6 +414,7 @@ export async function saveProgress(runId: string, stepId: string, checks: Record
   const g = await gate(); if (!g.ok) return g;
   const p = z.object({ r: z.string().uuid(), s: z.string().uuid(), c: z.record(z.string().uuid(), z.boolean()), q: z.record(z.string().uuid(), z.object({ value: z.string().max(40) }).nullable()) }).safeParse({ r: runId, s: stepId, c: checks, q: readings });
   if (!p.success) return fail("That could not be saved.");
+  const lk = await lockedRun(g.supabase, p.data.r); if (lk) return fail(lk);
   const r = await g.supabase.rpc("v2_save_progress", { p_run: runId, p_step: stepId, p_checks: p.data.c, p_readings: p.data.q });
   if (r.error) return rpcFail(r.error);
   return { ok: true };
@@ -417,6 +430,7 @@ export async function moveCursor(runId: string, stepId: string): Promise<ActionR
 export async function completeStep(runId: string, stepId: string, skipReason?: string): Promise<ActionResult<{ next: string | null; inventory?: string }> & { blockedBy?: string }> {
   const g = await gate(); if (!g.ok) return g;
   if (!id.safeParse(runId).success || !id.safeParse(stepId).success) return fail("Unknown step.");
+  const lk = await lockedRun(g.supabase, runId); if (lk) return fail(lk);
   const r = await g.supabase.rpc("v2_complete_step", { p_run: runId, p_step: stepId, p_skip_reason: skipReason?.trim() || null });
   if (r.error) { const m = rpcMessage(r.error); return { ok: false, error: m.message, blockedBy: m.detail && UUID.test(m.detail) ? m.detail : undefined }; }
   const pid = await projectOf(g.supabase, "build_runs", runId);
@@ -439,6 +453,7 @@ export async function completeStep(runId: string, stepId: string, skipReason?: s
 export async function reopenStep(runId: string, stepId: string): Promise<ActionResult> {
   const g = await gate(); if (!g.ok) return g;
   if (!id.safeParse(runId).success || !id.safeParse(stepId).success) return fail("Unknown step.");
+  const lk = await lockedRun(g.supabase, runId); if (lk) return fail(lk);
   const r = await g.supabase.rpc("v2_reopen_step", { p_run: runId, p_step: stepId });
   if (r.error) return rpcFail(r.error);
   try { const u = await g.supabase.rpc("inventory_undo_step", { p_run: runId, p_step: stepId }); if (!u.error) revalidatePath("/inventory"); } catch { /* inventory is optional */ }
@@ -451,6 +466,7 @@ export async function reportIssue(runId: string, stepId: string, body: string, b
   const g = await gate(); if (!g.ok) return g;
   const b = z.string().trim().min(1, "Say what went wrong.").max(4000).safeParse(body);
   if (!b.success) return fail(first(b.error));
+  const lk = await lockedRun(g.supabase, runId); if (lk) return fail(lk);
   const r = await g.supabase.rpc("v2_report_issue", { p_run: runId, p_step: stepId, p_body: b.data, p_block: block });
   if (r.error) return rpcFail(r.error);
   const pid = await projectOf(g.supabase, "build_runs", runId);

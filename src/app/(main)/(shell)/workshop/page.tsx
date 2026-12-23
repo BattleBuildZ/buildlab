@@ -9,7 +9,7 @@ export const metadata = { title: "Workshop" };
 export default async function WorkshopList() {
   const projects = await listProjects(await createClient());
   if ("setup" in projects) return <SetupNotice />;
-  const withSteps = projects.filter((p) => p.steps > 0);
+  const withSteps = projects.filter((p) => p.steps > 0 && p.status !== "archived");
   return (
     <div className="stack">
       <div className="bl-head"><div><h1>Workshop</h1><p className="hint">Pick a project and carry on from the last step you were on.</p></div></div>
@@ -20,7 +20,9 @@ export default async function WorkshopList() {
               <strong>{p.name}</strong>
               <Meter done={p.done} total={p.steps} label={`${p.name} progress`} />
               <span className="hint">{p.done === p.steps ? "All steps done" : `${p.done} of ${p.steps} done · next: ${p.next}`}</span>
-              <Link className="btn btn-primary" href={`/projects/${p.id}/workshop`}>{p.done === 0 ? "Start" : p.done === p.steps ? "Review" : "Resume"}</Link>
+              {p.status === "planning"
+                ? <><span className="hint">Backlog: start the project to use Workshop Mode.</span><Link className="btn" href={`/projects/${p.id}`}>Open project</Link></>
+                : <Link className="btn btn-primary" href={`/projects/${p.id}/workshop`}>{p.done === 0 ? "Start" : p.done === p.steps ? "Review" : "Resume"}</Link>}
             </div>
           ))}
         </div>

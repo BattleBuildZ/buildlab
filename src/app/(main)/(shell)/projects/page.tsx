@@ -1,4 +1,4 @@
-import ProjectTile from "@/components/buildlab/ProjectTile";
+import ProjectBrowser from "@/components/buildlab/ProjectBrowser";
 import NewProject from "@/components/buildlab/NewProject";
 import SetupNotice from "@/components/buildlab/SetupNotice";
 import { listProjects } from "@/lib/server/build-data";
@@ -13,12 +13,7 @@ export default async function Projects() {
     <div className="stack">
       <div className="bl-head"><div><h1>Projects</h1><p className="hint">Your projects.</p></div></div>
       <section aria-labelledby="np"><h2 id="np">New project</h2><NewProject /></section>
-      <section className="stack" aria-labelledby="all">
-        <h2 id="all">All projects</h2>
-        {projects.length === 0 ? <p className="empty-inline">No projects yet. Give one a name above.</p> : (
-          <div className="bl-tiles">{projects.map((p) => <ProjectTile key={p.id} p={p} workshop />)}</div>
-        )}
-      </section>
+      {projects.length === 0 ? <p className="empty-inline">No projects yet. Give one a name above.</p> : <ProjectBrowser projects={projects} workshop />}
     </div>
   );
 }

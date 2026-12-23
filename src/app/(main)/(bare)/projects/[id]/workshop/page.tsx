@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import StageButtons from "@/components/buildlab/StageButton";
+import { LOCKED_MESSAGE, MAX_ACTIVE, isLocked } from "@/lib/projects";
 import SetupNotice from "@/components/buildlab/SetupNotice";
 import Workshop from "@/components/buildlab/Workshop";
 import { UUID, isSetup, loadBuild, resumeStep } from "@/lib/server/build-data";
@@ -11,9 +14,20 @@ export default async function WorkshopPage({ params, searchParams }: { params: P
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID.test(id)) notFound();
-  const b = await loadBuild(await createClient(), id, { inventory: true });
+  const supabase = await createClient();
+  const b = await loadBuild(supabase, id, { inventory: true });
   if (!b) notFound();
   if (isSetup(b)) return <SetupNotice />;
+  if (isLocked(b.project.status)) {
+    const { count } = await supabase.from("projects").select("id", { count: "exact", head: true }).eq("status", "in_progress").is("deleted_at", null);
+    return (
+      <div className="stack" style={{ maxWidth: 560, margin: "40px auto", padding: "0 16px" }}>
+        <h1>{b.project.name}</h1>
+        <section className="bl-lock" aria-label="Backlog project"><p><b>Backlog.</b> {LOCKED_MESSAGE}</p><StageButtons projectId={id} status={b.project.status} full={(count ?? 0) >= MAX_ACTIVE} /></section>
+        <p><Link href={`/projects/${id}`}>Back to the project</Link></p>
+      </div>
+    );
+  }
   const wanted = sp.step && b.steps.some((s) => s.id === sp.step) ? sp.step : null;
   return <Workshop build={b} initialId={wanted ?? resumeStep(b)?.id ?? b.steps[b.steps.length - 1]?.id ?? null} />;
 }
