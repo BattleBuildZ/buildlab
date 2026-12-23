@@ -11,7 +11,7 @@ import { parseLocator } from "@/lib/build/guide";
 import type { PlanView } from "@/lib/build/merge";
 import { between, keyAt } from "@/lib/build/sortkey";
 import { wouldLoop } from "@/lib/build/phases";
-import { LOCKED_MESSAGE, isLocked } from "@/lib/projects";
+import { FULL_MESSAGE, LOCKED_MESSAGE, MAX_ACTIVE, isLocked } from "@/lib/projects";
 
 const id = z.string().uuid("Unknown item.");
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -47,6 +47,8 @@ const createSchema = z.object({
   presets: z.array(z.string()).max(6).default([]),
   start: z.enum(["blank", "template", "import"]).default("blank"),
   templateId: z.string().max(80).optional(),
+  // Backlog (locked, the default) or Active (starts now, needs a free slot).
+  stage: z.enum(["backlog", "active"]).default("backlog"),
 });
 export async function createBuildProject(input: unknown): Promise<ActionResult<{ id: string; next: "overview" | "import" }>> {
   const g = await gate(); if (!g.ok) return g;
@@ -55,7 +57,13 @@ export async function createBuildProject(input: unknown): Promise<ActionResult<{
   const presets = p.data.presets.filter(isPreset);
   const probe = await supabase.from("project_v2_settings").select("project_id").limit(1);
   if (probe.error) return fail(rpcMessage(probe.error).message);
-  const { data: project, error } = await supabase.from("projects").insert({ name: p.data.name, type: "custom" }).select("id");
+  if (p.data.stage === "active") {
+    const act = await supabase.from("projects").select("id,name").eq("status", "in_progress").is("deleted_at", null);
+    if (act.error) return fail(act.error.message);
+    if ((act.data ?? []).length >= MAX_ACTIVE) return fail(`${FULL_MESSAGE} Active now: ${(act.data ?? []).map((x) => x.name).join(", ")}. You can still create it in Backlog.`);
+  }
+  const { data: project, error } = await supabase.from("projects").insert({ name: p.data.name, type: "custom", status: p.data.stage === "active" ? "in_progress" : "planning" }).select("id");
+  if (error?.code === "23514") return fail(FULL_MESSAGE);
   if (error || (project ?? []).length !== 1) return fail(error?.message ?? "The project was not saved.");
   const pid = project![0].id as string;
   const undoCreate = async () => { await supabase.from("projects").delete().eq("id", pid); };
