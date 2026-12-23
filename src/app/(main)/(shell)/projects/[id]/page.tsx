@@ -8,6 +8,8 @@ import { DEV_STATUS_LABEL, type DevStatus, type Difficulty, type Firmware, type 
 import { loadStatus } from "@/lib/server/ai-data";
 import { loadElecDetails } from "@/lib/server/elec-data";
 import GroupGrid from "@/components/buildlab/GroupGrid";
+import ProjectBoards from "@/components/buildlab/ProjectBoards";
+import { loadBoards } from "@/lib/server/boards-data";
 import { Icon } from "@/components/buildlab/icons";
 import { groupTiles, selectedGroup } from "@/lib/build/groups";
 import { stepPercent } from "@/lib/build/progress";
@@ -34,6 +36,8 @@ export default async function Overview({ params, searchParams }: { params: Promi
   const review = b.steps.filter((s) => { const r = b.results[s.id]; return r && r.status === "done" && r.source === "v2" && r.stepRevision < s.revision; }).length;
   const { count: fileCount } = await (await createClient()).from("project_assets").select("id", { count: "exact", head: true }).eq("project_id", id).neq("kind", "thumbnail");
   const wsNames = b.project.presets.length ? b.project.presets.map((p) => PRESET_LABEL[p]) : b.project.features.map((f) => FEATURE_LABEL[f]);
+  const boardsHere = await loadBoards(await createClient(), id);
+  const boardsAll = boardsHere.missing ? null : await loadBoards(await createClient());
   const tiles = groupTiles(b);
   const sel = selectedGroup(tiles, sp.group, null, next?.id);
   const nextGroup = next ? tiles.find((t) => t.steps.some((x) => x.id === next.id)) : null;
@@ -64,6 +68,9 @@ export default async function Overview({ params, searchParams }: { params: Promi
         <a className="bl-stat" href="#settings"><b>{wsNames.length}</b><span>Workspaces attached</span><small>{wsNames.length ? wsNames.join(", ") : "Overview, Build and Files only"}</small></a>
         <Link className="bl-stat" href={`/projects/${id}/build`}><b>{issues}</b><span>Issues reported</span><small>{issues ? "See them in Build" : "None so far"}</small></Link>
       </section>
+      {!boardsHere.missing && boardsAll && !boardsAll.missing && (
+        <ProjectBoards projectId={id} linked={boardsHere.boards} others={boardsAll.boards.filter((x) => !x.archived && !boardsHere.boards.some((l) => l.id === x.id)).map((x) => ({ id: x.id, name: x.name }))} />
+      )}
       {tiles.length > 0 && (
         <div className="bl-split">
           <GroupGrid

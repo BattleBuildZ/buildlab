@@ -8,6 +8,7 @@ import { Icon, NAV_ICON, TAB_ICON } from "./icons";
 const GLOBAL = [
   { href: "/", label: "Home", exact: true },
   { href: "/projects", label: "Projects" },
+  { href: "/boards", label: "Boards" },
   { href: "/workshop", label: "Workshop" },
   { href: "/inventory", label: "Inventory" },
   { href: "/library", label: "Library" },

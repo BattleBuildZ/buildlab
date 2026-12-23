@@ -27,6 +27,7 @@ const PATHS = {
   code: "M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18",
   parts: "M3 3h7v7H3Zm11 11h7v7h-7ZM21 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M6 14l4 7H2Z",
   upload: "M3 15v6h18v-6M12 16V3M7 8l5-5 5 5",
+  board: "M3 3h8v10H3ZM13 3h8v6h-8ZM13 11h8v10h-8ZM3 15h8v6H3Z",
 } as const;
 export type IconName = keyof typeof PATHS;
 
@@ -49,7 +50,7 @@ export function Logo() {
   );
 }
 
-export const NAV_ICON: Record<string, IconName> = { Home: "home", Projects: "folder", Workshop: "tools", Inventory: "box", Library: "books", Settings: "settings" };
+export const NAV_ICON: Record<string, IconName> = { Home: "home", Projects: "folder", Boards: "board", Workshop: "tools", Inventory: "box", Library: "books", Settings: "settings" };
 export const TAB_ICON: Record<Tab, IconName> = { overview: "tiles", design: "ruler", components: "parts", wiring: "chip", code: "code", build: "list", testing: "check", files: "folder" };
 
 // Pastel backgrounds for icon tiles.
