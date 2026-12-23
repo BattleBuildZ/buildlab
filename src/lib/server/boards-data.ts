@@ -1,3 +1,4 @@
+import type { Item, View } from "@/lib/board-model";
 import type { BoardProject, BoardRow } from "@/lib/boards";
 import { isMissing } from "@/lib/server/db";
 import type { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,45 @@ export async function loadBoards(supabase: Db, onlyProject?: string): Promise<Bo
   }
   const r = await q;
   if (r.error) { if (isMissing(r.error)) return { missing: true }; throw new Error(r.error.message); }
-  return { missing: false, boards: (r.data as unknown as BoardDb[]).map((b) => toRow(b, null)) };
+  const rows = r.data as unknown as BoardDb[];
+  const covers = await loadCovers(supabase, rows.map((b) => b.id));
+  return { missing: false, boards: rows.map((b) => toRow(b, covers.get(b.id) ?? null)) };
+}
+
+// The first picture on each board is its cover.
+async function loadCovers(supabase: Db, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!ids.length) return out;
+  const im = await supabase.from("board_items").select("board_id,data->>path").in("board_id", ids).eq("kind", "image").order("created_at", { ascending: true }).limit(500);
+  if (im.error) return out;
+  const first = new Map<string, string>();
+  for (const x of (im.data ?? []) as unknown as { board_id: string; path: string | null }[]) if (x.path && !first.has(x.board_id)) first.set(x.board_id, x.path);
+  const paths = [...new Set(first.values())];
+  if (!paths.length) return out;
+  const s = await supabase.storage.from("project-files").createSignedUrls(paths, 3600);
+  const byPath = new Map((s.data ?? []).filter((x) => x.path && x.signedUrl).map((x) => [x.path as string, x.signedUrl]));
+  for (const [b, p] of first) { const u = byPath.get(p); if (u) out.set(b, u); }
+  return out;
+}
+
+export type CanvasData = { items: Item[]; view: View | null; urls: Record<string, string> };
+/** Everything the editor opens with: the items, where the canvas was left, and private picture addresses. */
+export async function loadCanvas(supabase: Db, boardId: string): Promise<CanvasData> {
+  const [it, bd] = await Promise.all([
+    supabase.from("board_items").select("id,kind,x,y,w,h,z,parent_id,data").eq("board_id", boardId).order("z"),
+    supabase.from("boards").select("viewport").eq("id", boardId).maybeSingle(),
+  ]);
+  if (it.error) throw new Error(it.error.message);
+  const items: Item[] = (it.data ?? []).map((r) => ({ id: r.id, kind: r.kind as Item["kind"], x: Number(r.x), y: Number(r.y), w: Number(r.w), h: Number(r.h), z: r.z, parentId: r.parent_id, data: (r.data ?? {}) as Record<string, unknown> }));
+  const v = bd.data?.viewport as Partial<View> | null | undefined;
+  const view = v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.zoom) && (v.zoom as number) > 0 && items.length ? (v as View) : null;
+  const paths = [...new Set(items.filter((i) => i.kind === "image" || i.kind === "file").map((i) => (i.data as { path?: string }).path).filter((p): p is string => !!p))];
+  const urls: Record<string, string> = {};
+  if (paths.length) {
+    const s = await supabase.storage.from("project-files").createSignedUrls(paths, 3600);
+    for (const x of s.data ?? []) if (x.path && x.signedUrl) urls[x.path] = x.signedUrl;
+  }
+  return { items, view, urls };
 }
 
 export async function loadBoard(supabase: Db, id: string): Promise<{ missing: true } | { missing: false; board: BoardRow | null }> {

@@ -87,9 +87,18 @@ export async function boardImpact(boardId: string): Promise<ActionResult<{ proje
 export async function deleteBoard(boardId: string): Promise<ActionResult> {
   if (!uuid.safeParse(boardId).success) return fail("Unknown board.");
   const supabase = await createClient();
+  const files = await supabase.from("board_items").select("data").eq("board_id", boardId).in("kind", ["image", "file"]);
+  const paths = [...new Set((files.data ?? []).map((r) => (r.data as { path?: string }).path).filter((p): p is string => !!p))];
   const r = await supabase.from("boards").delete().eq("id", boardId).select("id");
   if (r.error) return pgFail(r.error);
   if ((r.data ?? []).length !== 1) return fail("That board no longer exists.");
+  // Stored pictures and files go too, unless a duplicate of this board still uses them (duplicates share files).
+  if (paths.length) {
+    const still = await supabase.from("board_items").select("data->>path").in("data->>path", paths);
+    const keep = new Set(((still.data ?? []) as unknown as { path: string }[]).map((x) => x.path));
+    const gone = paths.filter((p) => !keep.has(p));
+    if (!still.error && gone.length) await supabase.storage.from("project-files").remove(gone);
+  }
   refresh();
   return { ok: true };
 }
