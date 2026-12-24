@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Icon } from "../icons";
 
-export type WorkspaceView = { id: string; label: string; node: React.ReactNode };
+export type WorkspaceView = { id: string; label: string; icon?: React.ReactNode; node: React.ReactNode };
 type Focus = "both" | "left" | "right";
 const KEY = "buildlab.ai.split";
 const MIN = 0.2, MAX = 0.8;
@@ -78,7 +78,7 @@ export default function Workspace({ left, leftActions, leftOverlay, views, onClo
           <div className="aw-pane-bar">
             {views.length > 0 ? (
               <div className="aw-views" role="tablist" aria-label="Views">
-                {views.map((v) => <button key={v.id} type="button" role="tab" aria-selected={view?.id === v.id} onClick={() => setViewId(v.id)}>{v.label}</button>)}
+                {views.map((v) => <button key={v.id} type="button" role="tab" aria-selected={view?.id === v.id} onClick={() => setViewId(v.id)}>{v.icon}{v.label}</button>)}
               </div>
             ) : <strong>Workspace</strong>}
             <span className="aw-bar-btns"><button type="button" className="aw-ico" aria-label={focus === "right" ? "Restore split" : "Expand workspace"} title={focus === "right" ? "Restore split" : "Expand workspace"} aria-pressed={focus === "right"} onClick={() => setFocus(focus === "right" ? "both" : "right")}><Icon name="expand" size={20} /></button></span>

@@ -1,3 +1,4 @@
+import { MOCK_SCOREBOARD } from "./mock-preview";
 import { AiError, type AiProvider, type ProviderId, type ProviderRequest, type ProviderResult } from "./types";
 
 type Env = Record<string, string | undefined>;
@@ -112,7 +113,9 @@ export function mockProvider(): AiProvider {
       const level = /LEVEL: (\w+)/.exec(req.system)?.[1] ?? "beginner";
       let text = `[mock ${level}] I can see the project and the step. You asked: "${last.slice(0, 120)}". Measurements are given in mm and in: a 450 mm (17.717 in) seat height is typical.`;
       if (/hack the bench|turn on the saw|upload the firmware|mark .* passed|buy/i.test(last)) text += " I cannot start equipment, upload firmware, buy things or mark tests as passed. You do those yourself.";
-      if (wantsProposal && canPropose) {
+      if (/\bscoreboard\b/i.test(last) && canPropose) {
+        text += "\n\nHere is a scoreboard for the 240 x 240 screen. It is a picture to try, not firmware.\n\n```buildlab-proposal\n" + JSON.stringify(MOCK_SCOREBOARD) + "\n```";
+      } else if (wantsProposal && canPropose) {
         const stepMatch = /SELECTED STEP ID: ([0-9a-f-]{36})/.exec(req.system);
         const proposal = /\bplan|add steps\b/i.test(last) || !stepMatch
           ? { kind: "new_steps", title: "Finishing steps", summary: "Two short steps to finish and check the build.", steps: [

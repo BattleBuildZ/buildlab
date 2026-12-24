@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { hasActiveContent, validateGuide, type Issue } from "@/lib/build/guide";
 import type { ExBlock, ExCheck } from "@/lib/build/merge";
+import { checkDisplay, checkPreviewHtml, previewPath } from "@/lib/ai/preview";
 
 const AUTHORED = ["text", "warning", "action", "troubleshooting", "note"] as const;
 const KEPT = new Set(["resource", "media"]); // blocks the assistant cannot author or remove: they point at files, models and photos
@@ -19,7 +20,16 @@ export const newStepsSchema = z.object({
   kind: z.literal("new_steps"), title: txt(120), summary: z.string().trim().max(300).default(""),
   steps: z.array(z.object({ title: txt(200), ...body }).strict()).min(1).max(12),
 }).strict();
-export const proposalSchema = z.discriminatedUnion("kind", [stepContentSchema, newStepsSchema]);
+// A screen preview: one self-contained page and the size of the screen it imitates. Saved only as a code file when the person applies it.
+export const previewSchema = z.object({
+  kind: z.literal("preview"), title: txt(120), summary: z.string().trim().max(300).default(""),
+  file: z.string().trim().min(1).max(60).refine((f) => previewPath(f) !== null, "Give the preview a short file name."),
+  display: z.object({ width: z.number(), height: z.number(), label: z.string().max(80).default("") }).strict()
+    .superRefine((d, ctx) => { const c = checkDisplay(d); if (!c.ok) ctx.addIssue({ code: "custom", message: c.error }); }),
+  html: z.string().max(120_000).superRefine((h, ctx) => { const c = checkPreviewHtml(h); if (!c.ok) ctx.addIssue({ code: "custom", message: c.error }); }),
+}).strict();
+export const proposalSchema = z.discriminatedUnion("kind", [stepContentSchema, newStepsSchema, previewSchema]);
+export type PreviewProposal = z.infer<typeof previewSchema>;
 export type StepContentProposal = z.infer<typeof stepContentSchema>;
 export type NewStepsProposal = z.infer<typeof newStepsSchema>;
 export type Proposal = z.infer<typeof proposalSchema>;

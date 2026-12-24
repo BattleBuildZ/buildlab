@@ -4,15 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { aiApplyProposal, aiArchiveConversation, aiListConversations, aiLoadConversation, aiPanelStatus, aiPreviewProposal, aiRejectProposal, aiSend, aiSetConversation, aiUndoProposal } from "@/lib/actions/ai";
+import { aiApplyProposal, aiArchiveConversation, aiListConversations, aiLoadConversation, aiPanelStatus, aiPreviewProposal, aiRejectProposal, aiScreenPreview, aiSend, aiSetConversation, aiUndoProposal } from "@/lib/actions/ai";
 import { ErrorLine, useRun } from "@/components/project/ui";
 import Markdown from "./Markdown";
 import { Icon, Logo } from "./icons";
 import Workspace from "./workspace/Workspace";
+import ScreenPreviewView from "./workspace/ScreenPreviewView";
 import { diffLines } from "@/lib/build/diff";
 import { getWorkspaceOpen, setWorkspaceOpen, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
-import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow } from "@/lib/ai/ui-types";
+import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const money = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
@@ -64,6 +65,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [screen, setScreen] = useState<ScreenPreview | null>(null);
   const send = useRun();
   const tail = useRef<HTMLDivElement>(null);
 
@@ -83,6 +85,15 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
     aiLoadConversation(active).then((r) => { if (!alive) return; if (r.ok && r.data) { setDetail(r.data); setLoadErr(null); } else if (!r.ok) setLoadErr(r.error); }).catch(() => { if (alive) setLoadErr("Could not reach the server."); });
     return () => { alive = false; };
   }, [active, tick]);
+  // The Preview view follows the newest preview proposal in this conversation that is still draft or applied; otherwise the newest saved preview file.
+  const liveId = (() => { const l = [...(detailRaw?.proposals ?? [])].reverse().find((x) => x.kind === "preview" && (x.status === "draft" || x.status === "applied")); return l && detailRaw?.conv.id === active ? l.id : null; })();
+  const liveStatus = liveId ? detailRaw?.proposals.find((x) => x.id === liveId)?.status : null;
+  useEffect(() => {
+    if (!open || !projectId) return;
+    let alive = true;
+    aiScreenPreview(projectId, liveId).then((r) => { if (alive && r.ok) setScreen(r.data ?? null); }).catch(() => { /* the view keeps what it had */ });
+    return () => { alive = false; };
+  }, [open, projectId, liveId, liveStatus, tick]);
   useEffect(() => { tail.current?.scrollIntoView?.({ block: "end" }); }, [detailRaw?.messages.length, thinking]);
 
   const detail = active && detailRaw?.conv.id === active ? detailRaw : null;
@@ -248,7 +259,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       )}
       {inWorkspace && createPortal(
         <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) setOpen(() => false); }}>
-          <Workspace onClose={() => setOpen(() => false)} views={[]}
+          <Workspace onClose={() => setOpen(() => false)} views={[{ id: "preview", label: "Preview", icon: <Icon name="monitor" size={18} />, node: <ScreenPreviewView p={screen} /> }]}
             leftActions={projectId && ready ? <button type="button" className="aw-ico" aria-label="Conversations and options" title="Conversations and options" aria-expanded={histOpen} onClick={() => setHistOpen((o) => !o)}><Icon name="history" size={20} /></button> : null}
             leftOverlay={histOpen && controls ? <div className="aw-pop" role="region" aria-label="Conversations and options" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHistOpen(false); } }}>{controls}</div> : null}
             left={
@@ -271,12 +282,12 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
   const lines = view?.kind === "step_content" ? diffLines(view.before, view.after) : null;
   return (
     <div className="ai-prop" data-testid="ai-proposal" data-status={p.status}>
-      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
+      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
       {p.summary && <p className="hint">{p.summary}</p>}
       {p.status === "draft" && (
         <div className="ai-row">
           <button type="button" className="btn btn-sm" disabled={r.pending} onClick={() => r.run(() => aiPreviewProposal(p.id), (d) => d && setView(d))}>{view ? "Refresh preview" : "Preview"}</button>
-          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || (view.kind === "step_content" && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
+          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || ((view.kind === "step_content" || view.kind === "preview") && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
           <button type="button" className="btn btn-sm btn-ghost" disabled={r.pending} onClick={() => act(() => aiRejectProposal(p.id))}>Discard</button>
         </div>
       )}
@@ -289,6 +300,12 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
           {view.stale && <div className="ai-problem" role="status">This step changed after the proposal was written (now version {view.currentRevision}). It cannot be applied. Ask the assistant to write it again.</div>}
           {lines ? <ul className="bl-lines" aria-label="Changes">{lines.map((l, i) => <li key={i} className={l.type === "add" ? "add" : l.type === "del" ? "del" : ""}><span>{l.type === "add" ? "+" : l.type === "del" ? "−" : ""}</span>{l.text || " "}</li>)}</ul>
             : <div className="bl-diff"><pre className="bl-src">{view.before}</pre><pre className="bl-src">{view.after}</pre></div>}
+        </div>
+      )}
+      {view?.kind === "preview" && (
+        <div className="stack">
+          {view.stale && <div className="ai-problem" role="status">The preview file changed after this was written. It cannot be applied. Ask the assistant to write it again.</div>}
+          <p className="hint">Shown in the Preview tab on the right ({view.width} × {view.height}). Applying saves it as a new version of {view.file}{view.exists ? "" : " (a new file)"}.</p>
         </div>
       )}
       {view?.kind === "new_steps" && <pre className="bl-src" aria-label="New steps">{view.text}</pre>}

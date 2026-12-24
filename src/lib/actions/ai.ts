@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { buildContext, type ManifestItem } from "@/lib/ai/context";
 import { systemPrompt } from "@/lib/ai/prompt";
-import { newStepsGuide, newStepsText, parseReply, proposedText, stepContentDoc, stepText, isStale, proposalSchema, type CurrentStep, type NewStepsProposal, type Proposal, type StepContentProposal } from "@/lib/ai/proposal";
+import { newStepsGuide, newStepsText, parseReply, proposedText, stepContentDoc, stepText, isStale, proposalSchema, type CurrentStep, type NewStepsProposal, type PreviewProposal, type Proposal, type StepContentProposal } from "@/lib/ai/proposal";
+import { PREVIEW_DIR, checkPreviewHtml, isPreviewPath, previewPath } from "@/lib/ai/preview";
 import { aiFlag, checkBudget, costMicros, getProvider, modelFor, worstCaseMicros } from "@/lib/ai/providers";
 import { AiError, LEVELS, MODES, PROVIDERS, canApplyIn, canPropose, type Level, type Mode, type ProviderId } from "@/lib/ai/types";
-import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PreviewData, PropRow } from "@/lib/ai/ui-types";
+import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
 import type { ActionResult } from "@/lib/result";
 import { AI_SETUP, loadContextData, loadStatus, providerUsable, spentThisMonth } from "@/lib/server/ai-data";
 import { isMissing } from "@/lib/server/db";
@@ -193,6 +194,11 @@ export async function aiSend(input: unknown): Promise<ActionResult<{ conversatio
   const prose = parsed.prose || "(The assistant sent only a proposal.)";
   if (parsed.proposal && !canPropose(mode)) { notice = "The assistant offered a change, but this conversation is in Ask mode, so nothing was saved. Switch to Suggest mode to get proposals."; parsed.proposal = null; }
   if (parsed.proposal?.kind === "step_content" && !step) { notice = "A change to a step needs a step. Open a conversation from a step to get one."; parsed.proposal = null; }
+  let previewBase: number | null = null;
+  if (parsed.proposal?.kind === "preview") {
+    const f = await findPreviewFile(supabase, projectId, previewPath(parsed.proposal.file) ?? "");
+    if (!f.ok) { notice = f.error; parsed.proposal = null; } else previewBase = f.file && f.file.rev > 0 ? f.file.rev : null;
+  }
   if (parsed.extra > 0) notice = (notice ? notice + " " : "") + "The assistant sent more than one proposal. Only the first was kept.";
   const am = await supabase.from("ai_messages").insert({ project_id: projectId, conversation_id: conv.id, role: "assistant", content: prose, context: { manifest: ctx.manifest, truncated: ctx.truncated, level, mode }, usage_id: usageId }).select("id");
   if (am.error || (am.data ?? []).length !== 1) return fail(am.error ? dbFail(am.error) : "The answer was not saved.");
@@ -200,13 +206,23 @@ export async function aiSend(input: unknown): Promise<ActionResult<{ conversatio
     const pr = parsed.proposal;
     const ins = await supabase.from("ai_proposals").insert({
       project_id: projectId, conversation_id: conv.id, message_id: am.data![0].id, step_id: pr.kind === "step_content" ? step!.id : null, kind: pr.kind, title: pr.title, summary: pr.summary || null,
-      payload: pr, base_revision: pr.kind === "step_content" ? step!.revision : null,
+      payload: pr, base_revision: pr.kind === "step_content" ? step!.revision : pr.kind === "preview" ? previewBase : null,
     });
     if (ins.error) notice = "The answer was saved, but its proposed change could not be: " + dbFail(ins.error);
   }
   await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conv.id);
   refresh(projectId);
   return { ok: true, data: { conversationId: conv.id, blocked: false, notice } };
+}
+
+/* ------------------------------------------------------------------ screen previews are saved as code files under preview/ */
+
+type PreviewFile = { id: string; rev: number };
+async function findPreviewFile(supabase: Supa, projectId: string, path: string): Promise<{ ok: true; file: PreviewFile | null } | { ok: false; error: string }> {
+  const r = await supabase.from("resources").select("id,current_revision").eq("project_id", projectId).eq("kind", "code").eq("path", path).is("archived_at", null).limit(1);
+  if (r.error) return fail(dbFail(r.error));
+  const x = r.data?.[0];
+  return { ok: true, file: x ? { id: x.id as string, rev: Number(x.current_revision) } : null };
 }
 
 /* ------------------------------------------------------------------ proposals: preview, apply, undo, reject */
@@ -235,6 +251,12 @@ export async function aiPreviewProposal(proposalId: string): Promise<ActionResul
   const l = await loadProposal(g.supabase, proposalId); if (!l.ok) return l;
   const { proposal, rec } = l;
   if (proposal.kind === "new_steps") return { ok: true, data: { kind: "new_steps", text: newStepsText(proposal), count: proposal.steps.length } };
+  if (proposal.kind === "preview") {
+    const path = previewPath(proposal.file) ?? "";
+    const f = await findPreviewFile(g.supabase, rec.project_id, path); if (!f.ok) return f;
+    const stale = rec.status === "draft" && (rec.base_revision ?? 0) !== (f.file?.rev ?? 0);
+    return { ok: true, data: { kind: "preview", html: proposal.html, width: proposal.display.width, height: proposal.display.height, label: proposal.display.label, file: path, stale, exists: !!f.file } };
+  }
   const cur = rec.step_id ? await liveStep(g.supabase, rec.project_id, rec.step_id) : null;
   if (!cur) return fail("That step no longer exists.");
   // The "before" shown is the step as it is now, so what you review is what would change.
@@ -260,6 +282,8 @@ export async function aiApplyProposal(proposalId: string): Promise<ActionResult<
   const { rec, proposal, mode } = l;
   if (!canApplyIn(mode)) return fail("This conversation is not in Apply mode. Switch to Apply mode to apply a reviewed change.");
   if (rec.status !== "draft") return fail(rec.status === "applied" ? "That change was already applied." : "That proposal is no longer waiting to be applied.");
+
+  if (proposal.kind === "preview") return applyPreview(supabase, rec, proposal);
 
   if (proposal.kind === "step_content") {
     if (!rec.step_id) return fail("That step no longer exists.");
@@ -308,7 +332,22 @@ export async function aiUndoProposal(proposalId: string): Promise<ActionResult> 
   const l = await loadProposal(supabase, proposalId); if (!l.ok) return l;
   const { rec, proposal } = l;
   if (rec.status !== "applied") return fail("Only an applied change can be undone.");
-  if (proposal.kind === "step_content") {
+  if (proposal.kind === "preview") {
+    const path = previewPath(proposal.file) ?? "";
+    const f = await findPreviewFile(supabase, rec.project_id, path); if (!f.ok) return f;
+    if (!f.file) return fail("That preview file no longer exists.");
+    // Edits made to the file after the apply are never thrown away: the file's own history has every version.
+    if (rec.applied_revision != null && f.file.rev !== rec.applied_revision) return fail("The preview file was edited after this change, so it was not undone automatically. Restore the version you want from the file's history.");
+    if (rec.base_revision == null) {
+      const a = await supabase.from("resources").update({ archived_at: new Date().toISOString() }).eq("id", f.file.id).select("id");
+      if (a.error || (a.data ?? []).length !== 1) return fail(a.error ? dbFail(a.error) : "The preview file could not be put away.");
+    } else {
+      const { data: old } = await supabase.from("resource_revisions").select("body").eq("resource_id", f.file.id).eq("revision", rec.base_revision).maybeSingle();
+      if (!old) return fail("The earlier version is no longer available.");
+      const w = await supabase.rpc("v2_add_revision", { p_resource: f.file.id, p_body: old.body ?? "", p_expected: f.file.rev, p_note: `undo AI preview: ${rec.title}`.slice(0, 200) });
+      if (w.error) return fail(rpcMessage(w.error).message);
+    }
+  } else if (proposal.kind === "step_content") {
     if (!rec.step_id || rec.base_revision == null) return fail("That step no longer exists.");
     const cur = await liveStep(supabase, rec.project_id, rec.step_id);
     if (!cur) return fail("That step no longer exists.");
@@ -329,6 +368,62 @@ export async function aiUndoProposal(proposalId: string): Promise<ActionResult> 
   refresh(rec.project_id);
   if (mark.error || (mark.data ?? []).length !== 1) return fail("The change was undone, but the proposal could not be marked as undone.");
   return { ok: true };
+}
+
+// Saves an approved screen preview as a new version of a code file under preview/. A new file is made the first time.
+async function applyPreview(supabase: Supa, rec: ProposalRecord, proposal: PreviewProposal): Promise<ActionResult<{ revision?: number }>> {
+  const path = previewPath(proposal.file);
+  if (!path) return fail("That preview has no usable file name.");
+  const c = checkPreviewHtml(proposal.html); if (!c.ok) return fail(c.error);
+  const f = await findPreviewFile(supabase, rec.project_id, path); if (!f.ok) return f;
+  const cur = f.file?.rev ?? 0;
+  const markStale = async () => { await supabase.from("ai_proposals").update({ status: "stale", decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft"); refresh(rec.project_id); };
+  if ((rec.base_revision ?? 0) !== cur) { await markStale(); return fail("That preview file changed after this was written, so it was not applied. Ask the assistant to write it again."); }
+  const screen = { width: proposal.display.width, height: proposal.display.height, label: proposal.display.label };
+  let rid = f.file?.id ?? null; let created = false;
+  if (!rid) {
+    const ins = await supabase.from("resources").insert({ project_id: rec.project_id, kind: "code", title: path.slice(PREVIEW_DIR.length), path, source: "AI screen preview", metadata: { screen } }).select("id");
+    if (ins.error || (ins.data ?? []).length !== 1) return fail(ins.error ? dbFail(ins.error) : "The preview file was not saved.");
+    rid = ins.data![0].id as string; created = true;
+  }
+  const w = await supabase.rpc("v2_add_revision", { p_resource: rid, p_body: proposal.html, p_expected: cur, p_note: `AI preview: ${rec.title}`.slice(0, 200) });
+  if (w.error) {
+    if (created) await supabase.from("resources").delete().eq("id", rid);
+    const m = rpcMessage(w.error);
+    if (m.conflict) { await markStale(); return fail("That preview file changed after this was written, so it was not applied. Ask the assistant to write it again."); }
+    return fail(m.message);
+  }
+  const revision = Number(w.data);
+  if (!created) await supabase.from("resources").update({ metadata: { screen } }).eq("id", rid);
+  const mark = await supabase.from("ai_proposals").update({ status: "applied", applied_revision: revision, applied_at: new Date().toISOString(), decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft").select("id");
+  refresh(rec.project_id);
+  if (mark.error || (mark.data ?? []).length !== 1) return fail("The preview was saved, but the proposal could not be marked as applied. Use the file's history to undo it if needed.");
+  return { ok: true, data: { revision } };
+}
+
+// What the workspace's Preview view shows: a chosen proposal (draft or applied), or else the newest saved preview file.
+export async function aiScreenPreview(projectId: string, proposalId: string | null): Promise<ActionResult<ScreenPreview | null>> {
+  const g = await read(); if (!g.ok) return g;
+  if (!uuid.safeParse(projectId).success) return fail("Unknown project.");
+  const { supabase } = g;
+  if (proposalId) {
+    const l = await loadProposal(supabase, proposalId); if (!l.ok) return l;
+    if (l.rec.project_id !== projectId) return fail("That proposal belongs to another project.");
+    if (l.proposal.kind !== "preview") return { ok: true, data: null };
+    if (l.rec.status !== "draft" && l.rec.status !== "applied") return { ok: true, data: null };
+    const pv = l.proposal; const f = await findPreviewFile(supabase, projectId, previewPath(pv.file) ?? "");
+    return { ok: true, data: { proposalId: l.rec.id, title: pv.title, file: previewPath(pv.file) ?? "", html: pv.html, width: pv.display.width, height: pv.display.height, label: pv.display.label, status: l.rec.status, resourceId: f.ok ? (f.file?.id ?? null) : null } };
+  }
+  const r = await supabase.from("resources").select("id,title,path,metadata,current_revision").eq("project_id", projectId).eq("kind", "code").like("path", PREVIEW_DIR + "%").is("archived_at", null).gt("current_revision", 0).order("updated_at", { ascending: false }).limit(1);
+  if (r.error) return fail(dbFail(r.error));
+  const x = r.data?.[0]; if (!x || !isPreviewPath(x.path)) return { ok: true, data: null };
+  const rv = await supabase.from("resource_revisions").select("body").eq("resource_id", x.id).eq("revision", x.current_revision).maybeSingle();
+  const html = rv.data?.body ?? "";
+  const scr = (x.metadata as { screen?: { width?: number; height?: number; label?: string } } | null)?.screen;
+  const w = Number(scr?.width), h = Number(scr?.height);
+  // A saved file is shown only if it still passes the same checks, and only if its screen size is known.
+  if (!checkPreviewHtml(html).ok || !Number.isInteger(w) || !Number.isInteger(h) || w < 16 || h < 16) return { ok: true, data: null };
+  return { ok: true, data: { proposalId: null, title: x.title as string, file: x.path as string, html, width: w, height: h, label: String(scr?.label ?? ""), status: "saved", resourceId: x.id as string } };
 }
 
 export type { PanelStatus, ConvDetail, ConvRow, PreviewData, ProviderId };
