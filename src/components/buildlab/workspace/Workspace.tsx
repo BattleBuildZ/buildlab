@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Icon } from "../icons";
 
 export type WorkspaceView = { id: string; label: string; node: React.ReactNode };
 type Focus = "both" | "left" | "right";
@@ -14,7 +15,7 @@ function loadSplit(): number {
 
 // The split screen: the conversation on the left, the working area on the right, a draggable divider between them.
 // Either side can fill the whole area, and both scroll on their own. On a phone it becomes two tabs.
-export default function Workspace({ left, views, onClose }: { left: React.ReactNode; views: WorkspaceView[]; onClose: () => void }) {
+export default function Workspace({ left, leftActions, leftOverlay, views, onClose }: { left: React.ReactNode; leftActions?: React.ReactNode; leftOverlay?: React.ReactNode; views: WorkspaceView[]; onClose: () => void }) {
   const [frac, setFrac] = useState(loadSplit);
   const [focus, setFocus] = useState<Focus>("both");
   const [tab, setTab] = useState<"chat" | "work">("chat");
@@ -57,12 +58,14 @@ export default function Workspace({ left, views, onClose }: { left: React.ReactN
       <div ref={box} className="aw-grid" style={{ gridTemplateColumns: cols }}>
         <section id="aw-left" className="aw-pane aw-left" aria-label="Assistant chat" hidden={focus === "right"}>
           <div className="aw-pane-bar">
-            <strong>Build Assistant</strong>
+            <strong className="aw-title"><Icon name="sparkle" size={22} /> BuildLab Assistant</strong>
             <span className="aw-bar-btns">
-              <button type="button" className="btn btn-sm" aria-pressed={focus === "left"} onClick={() => setFocus(focus === "left" ? "both" : "left")}>{focus === "left" ? "Restore split" : "Expand chat"}</button>
-              <button type="button" className="btn btn-sm aw-close-desktop" onClick={onClose}>Close assistant</button>
+              {leftActions}
+              <button type="button" className="aw-ico" aria-label={focus === "left" ? "Restore split" : "Expand chat"} title={focus === "left" ? "Restore split" : "Expand chat"} aria-pressed={focus === "left"} onClick={() => setFocus(focus === "left" ? "both" : "left")}><Icon name="expand" size={20} /></button>
+              <button type="button" className="aw-ico aw-close-desktop" aria-label="Close assistant" title="Close assistant" onClick={onClose}><Icon name="close" size={20} /></button>
             </span>
           </div>
+          {leftOverlay}
           <div className="aw-body">{left}</div>
         </section>
         <div
@@ -70,7 +73,7 @@ export default function Workspace({ left, views, onClose }: { left: React.ReactN
           onPointerDown={(e) => { if (focus !== "both") return; e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDragging(true); }}
           onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onKeyDown={key} onDoubleClick={() => { setFrac(0.5); save(0.5); }}
           hidden={focus !== "both"}
-        ><span aria-hidden="true" /></div>
+        ><span aria-hidden="true" className="aw-grip" /></div>
         <section id="aw-right" className="aw-pane aw-right" aria-label="Workspace" hidden={focus === "left"}>
           <div className="aw-pane-bar">
             {views.length > 0 ? (
@@ -78,7 +81,7 @@ export default function Workspace({ left, views, onClose }: { left: React.ReactN
                 {views.map((v) => <button key={v.id} type="button" role="tab" aria-selected={view?.id === v.id} onClick={() => setViewId(v.id)}>{v.label}</button>)}
               </div>
             ) : <strong>Workspace</strong>}
-            <span className="aw-bar-btns"><button type="button" className="btn btn-sm" aria-pressed={focus === "right"} onClick={() => setFocus(focus === "right" ? "both" : "right")}>{focus === "right" ? "Restore split" : "Expand workspace"}</button></span>
+            <span className="aw-bar-btns"><button type="button" className="aw-ico" aria-label={focus === "right" ? "Restore split" : "Expand workspace"} title={focus === "right" ? "Restore split" : "Expand workspace"} aria-pressed={focus === "right"} onClick={() => setFocus(focus === "right" ? "both" : "right")}><Icon name="expand" size={20} /></button></span>
           </div>
           <div className="aw-scroll">
             {view ? view.node : (

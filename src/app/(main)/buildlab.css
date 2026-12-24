@@ -341,3 +341,56 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .aw-opts summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); font-weight: 650; padding: 4px 0; }
 .aw-opts[open] { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 760px) { .bl-ask { display: none; } }
+/* Workspace chat: keep the conversation itself as large as possible */
+.aw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.aw-top { padding: 8px 14px; gap: 4px; max-height: 60%; }
+.aw-top .ai-row { gap: 2px; }
+.aw-top label.label:not(.aw-sr) { margin: 0; }
+.aw-compose { padding: 8px 14px 10px; }
+.aw-form { gap: 4px; }
+.aw-compose-row { display: flex; gap: 8px; align-items: stretch; }
+.aw-compose-row textarea { flex: 1; min-width: 0; resize: vertical; min-height: 56px; max-height: 160px; }
+.aw-compose-row .btn { align-self: stretch; min-width: 76px; }
+.aw-form .hint, .aw-form .ai-seen { font-size: 12.5px; }
+.aw-form .ai-row { margin: 0; }
+.aw-opts[open] { padding-bottom: 4px; }
+.aw-msgs .ai-msg { font-size: 15.5px; }
+/* Workspace look (from Dara's mockup): green Assistant button in the tab row, bubbles, round send button, dotted workspace */
+.bl-tabrow { display: flex; align-items: flex-start; gap: 12px; }
+.bl-tabrow .bl-tabs { flex: 1; min-width: 0; }
+.bl-tabrow .bl-ask { flex: none; min-height: 46px; padding: 8px 18px; border-radius: 12px; font-weight: 750; gap: 8px; margin-top: 1px; }
+.bl-tabrow .bl-ask.is-open { box-shadow: inset 0 0 0 2px #ffffff55; }
+@media (max-width: 760px) { .bl-tabrow .bl-ask { display: none; } }
+.aw { border-radius: 18px; }
+.aw-pane-bar { background: var(--surface); padding: 10px 14px; flex-wrap: nowrap; min-height: 56px; }
+.aw-right .aw-pane-bar { padding-top: 6px; padding-bottom: 0; }
+.aw-title { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; color: var(--ink); }
+.aw-title .bl-ico { color: var(--accent); }
+.aw-ico { width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: var(--ink-soft); cursor: pointer; }
+.aw-ico:hover, .aw-ico[aria-expanded=true], .aw-ico[aria-pressed=true] { background: var(--surface-2); color: var(--ink); }
+.aw-left { position: relative; }
+.aw-pop { position: absolute; z-index: 5; top: 56px; left: 10px; right: 10px; max-height: calc(100% - 70px); overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }
+.aw-opts { display: flex; flex-direction: column; gap: 8px; }
+.aw-top:empty { display: none; }
+.aw-msgs { padding: 14px 18px; }
+.aw-msgs .ai-msgs { gap: 14px; }
+.aw-msgs .ai-msg { border: 0; position: relative; max-width: 86%; border-radius: 16px; padding: 10px 14px; }
+.aw-msgs .ai-msg.user { margin-left: auto; background: #dff3e6; }
+.aw-msgs .ai-msg.assistant { margin-left: 40px; background: var(--surface-2); max-width: calc(100% - 40px); }
+.aw-avatar { position: absolute; left: -40px; top: 4px; width: 30px; height: 30px; display: grid; place-items: center; }
+.aw-avatar .bl-logo-mark { width: 26px; height: 29px; }
+.aw-msgs .ai-prop { background: transparent; border: 0; padding: 4px 0 0; }
+.aw-msgs .ai-prop .btn-primary { border-radius: 10px; }
+.aw-compose { border-top: 0; padding: 4px 18px 12px; }
+.aw-compose-row { align-items: flex-end; gap: 6px; padding: 5px 5px 5px 16px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); }
+.aw-compose-row:focus-within { border-color: var(--accent-line, #4a8a72); box-shadow: 0 0 0 3px #4a8a7222; }
+.aw-compose-row textarea { border: 0; box-shadow: none; background: transparent; min-height: 40px; max-height: 140px; padding: 9px 0; resize: none; outline: none; }
+.aw-send { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.aw-send:disabled { background: #9bbcae; cursor: default; }
+.aw-divider { background: transparent; border-left: 1px solid var(--border-soft); }
+.aw-grip { width: 18px; height: 40px; border-radius: 9px; background-color: #fff; border: 1px solid var(--border); background-image: radial-gradient(circle, #7c8a83 1.6px, transparent 1.8px); background-size: 100% 10px; background-position: center 5px; }
+.aw-divider:hover .aw-grip, .aw-divider:focus-visible .aw-grip, .aw-dragging .aw-divider .aw-grip { background-color: var(--accent-tint); border-color: var(--accent-line, #4a8a72); }
+.aw-right .aw-scroll { background-color: #fbfbf8; background-image: radial-gradient(circle, #d3d7d0 1.1px, transparent 1.3px); background-size: 22px 22px; }
+.aw-views button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 0; background: transparent; border-bottom: 3px solid transparent; min-height: 48px; }
+.aw-views button[aria-selected=true] { background: transparent; border-bottom-color: var(--accent); color: var(--accent); }
+.aw-phone-tabs { background: var(--surface); }

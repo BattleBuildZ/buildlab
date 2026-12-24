@@ -28,6 +28,11 @@ const PATHS = {
   parts: "M3 3h7v7H3Zm11 11h7v7h-7ZM21 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M6 14l4 7H2Z",
   upload: "M3 15v6h18v-6M12 16V3M7 8l5-5 5 5",
   board: "M3 3h8v10H3ZM13 3h8v6h-8ZM13 11h8v10h-8ZM3 15h8v6H3Z",
+  sparkle: "M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
+  expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  send: "M12 19V5M5 12l7-7 7 7",
+  monitor: "M3 4h18v12H3ZM8 20h8M12 16v4",
 } as const;
 export type IconName = keyof typeof PATHS;
 

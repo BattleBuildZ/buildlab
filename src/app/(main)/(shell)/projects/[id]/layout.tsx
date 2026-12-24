@@ -33,10 +33,12 @@ export default async function ProjectLayout({ children, params }: { children: Re
           <div className="bl-progress-text"><span>{done} of {total} steps done</span><span>{pct}%</span></div>
           <Meter done={pct} total={100} label={`${b.project.name} progress`} />
         </div>
-        {aiFlag() && <AskAssistant />}
         <Link href={`/projects/${id}#settings`} className="bl-gear" aria-label="Project settings"><Icon name="settings" /></Link>
       </div>
-      <ProjectTabs projectId={id} tabs={tabsFor(b.project.features)} />
+      <div className="bl-tabrow">
+        <ProjectTabs projectId={id} tabs={tabsFor(b.project.features)} />
+        {aiFlag() && <AskAssistant />}
+      </div>
       {isLocked(b.project.status) && (
         <section className="bl-lock" aria-label="Backlog project">
           <p><b>Backlog.</b> {LOCKED_MESSAGE}</p>

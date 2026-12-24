@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { aiApplyProposal, aiArchiveConversation, aiListConversations, aiLoadConversation, aiPanelStatus, aiPreviewProposal, aiRejectProposal, aiSend, aiSetConversation, aiUndoProposal } from "@/lib/actions/ai";
 import { ErrorLine, useRun } from "@/components/project/ui";
 import Markdown from "./Markdown";
+import { Icon, Logo } from "./icons";
 import Workspace from "./workspace/Workspace";
 import { diffLines } from "@/lib/build/diff";
 import { getWorkspaceOpen, setWorkspaceOpen, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
@@ -59,6 +60,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   const [modeDraft, setModeDraft] = useState<Mode | null>(null);
   const [levelDraft, setLevelDraft] = useState<Level | null>(null);
   const [text, setText] = useState("");
+  const [histOpen, setHistOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -125,11 +127,12 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       <ErrorLine error={loadErr} />
     </>
   );
+  const archive = detail ? (<p className="hint">{detail.conv.stepId ? "This conversation is tied to one step." : "This conversation is about the whole project."} <button type="button" className="linklike" onClick={() => { const id = active!; void aiArchiveConversation(id).then((r) => { if (r.ok) { setActive(null); reload(); } else setLoadErr(r.error); }); }}>Archive it</button></p>) : null;
   const controls = projectId && ready ? (
     <>
       <div className="ai-row">
         <label className="label" htmlFor="ai-conv">Conversation</label>
-        <select id="ai-conv" className="input" value={active ?? ""} onChange={(e) => { setActive(e.target.value || null); setNotice(null); }}>
+        <select id="ai-conv" className="input" value={active ?? ""} onChange={(e) => { setActive(e.target.value || null); setNotice(null); setHistOpen(false); }}>
           <option value="">{stepId ? "New conversation" : "New conversation about the project"}</option>
           {here.length > 0 && <optgroup label={stepId ? "About this step" : "About the whole project"}>{here.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</optgroup>}
           {others.length > 0 && <optgroup label="Other conversations in this project">{others.map((c) => <option key={c.id} value={c.id}>{c.stepId ? "Step: " : ""}{c.title}</option>)}</optgroup>}
@@ -144,11 +147,11 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
           </div>
         </fieldset>
       )}
-      {detail && <p className="hint">{detail.conv.stepId ? "This conversation is tied to one step." : "This conversation is about the whole project."} <button type="button" className="linklike" onClick={() => { const id = active!; void aiArchiveConversation(id).then((r) => { if (r.ok) { setActive(null); reload(); } else setLoadErr(r.error); }); }}>Archive it</button></p>}
+      {!inWorkspace && archive}
 
       {inWorkspace ? (
-        <details className="aw-opts">
-          <summary>Permission: {MODE_LABEL[convMode]} · Explain at: {LEVEL_LABEL[level]}</summary>
+        <div className="aw-opts">
+          {archive}
           <div className="ai-row two">
         <div><label className="label" htmlFor="ai-mode">Permission</label>
           <select id="ai-mode" className="input" value={convMode} onChange={(e) => changeMode(e.target.value as Mode)}>
@@ -160,7 +163,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
           </select></div>
       </div>
       <p className="hint" data-testid="ai-mode-help">{MODE_HELP[convMode]}</p>
-        </details>
+        </div>
       ) : (
         <>
         <div className="ai-row two">
@@ -178,12 +181,15 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       )}
     </>
   ) : null;
+  const usage = ready ? <span className="hint" data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span> : null;
+  const usageInline = ready ? <span data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span> : null;
   const messages = projectId && ready ? (
     <>
       <div className="ai-msgs" aria-live="polite" aria-label="Messages">
         {detail?.messages.map((m) => (
           <div key={m.id} className={`ai-msg ${m.role}`}>
-            <div className="ai-who">{m.role === "user" ? "You" : "Assistant"}</div>
+            {inWorkspace && m.role === "assistant" && <span className="aw-avatar"><Logo /></span>}
+            <div className={inWorkspace ? "ai-who aw-sr" : "ai-who"}>{m.role === "user" ? "You" : "Assistant"}</div>
             {m.role === "user" ? <div className="ai-text">{m.content}</div> : <div className="ai-text ai-md"><Markdown text={m.content} /></div>}
             {detail.proposals.filter((p) => p.messageId === m.id).map((p) => (
               <ProposalCard key={p.id} p={p} mode={detail.conv.mode} onChanged={() => { reload(); router.refresh(); }} />
@@ -206,13 +212,17 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   ) : null;
   const compose = projectId && ready ? (
     <>
-      <form className="ai-compose" onSubmit={(e) => { e.preventDefault(); void submit(text); }}>
-        <label className="label" htmlFor="ai-text">Your question</label>
-        <textarea id="ai-text" className="input" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} disabled={!canAsk || send.pending}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(text); } }} />
+      <form className={`ai-compose${inWorkspace ? " aw-form" : ""}`} onSubmit={(e) => { e.preventDefault(); void submit(text); }}>
+        <label className={inWorkspace ? "label aw-sr" : "label"} htmlFor="ai-text">Your question</label>
+        <div className={inWorkspace ? "aw-compose-row" : undefined}>
+          <textarea id="ai-text" className="input" rows={inWorkspace ? 1 : 3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} disabled={!canAsk || send.pending}
+            placeholder={inWorkspace ? "Ask about this project…" : undefined}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey || (inWorkspace && !e.shiftKey))) { e.preventDefault(); void submit(text); } }} />
+          {inWorkspace && <button type="submit" className="aw-send" aria-label={send.pending ? "Sending…" : "Send"} title="Send" disabled={!canAsk || send.pending || !text.trim()}><Icon name="send" size={20} /></button>}
+        </div>
         <div className="ai-row">
-          <button type="submit" className="btn btn-primary" disabled={!canAsk || send.pending || !text.trim()}>{send.pending ? "Sending…" : "Send"}</button>
-          <span className="hint">Your project details are sent to {ready.provider === "mock" ? "the built-in test provider (nothing leaves this computer)" : ready.provider === "anthropic" ? "Anthropic" : "OpenAI"} to answer.</span>
+          {!inWorkspace && <button type="submit" className="btn btn-primary" disabled={!canAsk || send.pending || !text.trim()}>{send.pending ? "Sending…" : "Send"}</button>}
+          <span className="hint">Your project details are sent to {ready.provider === "mock" ? "the built-in test provider (nothing leaves this computer)" : ready.provider === "anthropic" ? "Anthropic" : "OpenAI"} to answer.{inWorkspace && <> {usageInline}</>}</span>
         </div>
       </form>
       {lastManifest && (
@@ -222,7 +232,6 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       )}
     </>
   ) : null;
-  const usage = ready ? <span className="hint" data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span> : null;
 
   return (
     <>
@@ -239,9 +248,12 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       )}
       {inWorkspace && createPortal(
         <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) setOpen(() => false); }}>
-          <Workspace onClose={() => setOpen(() => false)} views={[]} left={
+          <Workspace onClose={() => setOpen(() => false)} views={[]}
+            leftActions={projectId && ready ? <button type="button" className="aw-ico" aria-label="Conversations and options" title="Conversations and options" aria-expanded={histOpen} onClick={() => setHistOpen((o) => !o)}><Icon name="history" size={20} /></button> : null}
+            leftOverlay={histOpen && controls ? <div className="aw-pop" role="region" aria-label="Conversations and options" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHistOpen(false); } }}>{controls}</div> : null}
+            left={
             <div className="aw-chatcol">
-              <div className="aw-top">{usage}{notices}{controls}</div>
+              <div className="aw-top">{notices}</div>
               <div className="aw-msgs">{messages}</div>
               <div className="aw-compose">{compose}</div>
             </div>
@@ -264,8 +276,8 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
       {p.status === "draft" && (
         <div className="ai-row">
           <button type="button" className="btn btn-sm" disabled={r.pending} onClick={() => r.run(() => aiPreviewProposal(p.id), (d) => d && setView(d))}>{view ? "Refresh preview" : "Preview"}</button>
-          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || (view.kind === "step_content" && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply</button>
-          <button type="button" className="btn btn-sm btn-ghost" disabled={r.pending} onClick={() => act(() => aiRejectProposal(p.id))}>Reject</button>
+          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || (view.kind === "step_content" && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
+          <button type="button" className="btn btn-sm btn-ghost" disabled={r.pending} onClick={() => act(() => aiRejectProposal(p.id))}>Discard</button>
         </div>
       )}
       {p.status === "draft" && mode !== "apply" && <p className="hint">Switch Permission to Apply to be able to apply this. Nothing has changed.</p>}
