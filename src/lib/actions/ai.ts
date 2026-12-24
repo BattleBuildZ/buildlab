@@ -6,7 +6,7 @@ import { buildContext, type ManifestItem } from "@/lib/ai/context";
 import { systemPrompt } from "@/lib/ai/prompt";
 import { newStepsGuide, newStepsText, parseReply, proposedText, stepContentDoc, stepText, isStale, proposalSchema, type CurrentStep, type CodeChangeProposal, type NewStepsProposal, type PreviewProposal, type Proposal, type StepContentProposal } from "@/lib/ai/proposal";
 import { PREVIEW_DIR, checkPreviewHtml, isPreviewPath, previewPath } from "@/lib/ai/preview";
-import { applyCodeEdits, diffHunks, resolveCodeFile, type CodeFileRef } from "@/lib/ai/code";
+import { applyCodeEdits, diffHunks, nameTaken, newFileHunks, newFileName, resolveCodeFile, type CodeFileRef } from "@/lib/ai/code";
 import { aiFlag, checkBudget, costMicros, getProvider, modelFor, worstCaseMicros } from "@/lib/ai/providers";
 import { AiError, LEVELS, MODES, PROVIDERS, canApplyIn, canPropose, type Level, type Mode, type ProviderId } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PreviewData, PropRow, ScreenPreview, CodeFileRow, CodeFileData } from "@/lib/ai/ui-types";
@@ -204,15 +204,24 @@ export async function aiSend(input: unknown): Promise<ActionResult<{ conversatio
   if (parsed.proposal?.kind === "code_change") {
     const cp = parsed.proposal;
     const l = await listCodeFiles(supabase, projectId);
+    if (cp.body !== undefined) {
+      // A brand new file: a plain name that is not taken. It becomes a file only when the person applies it.
+      const nm = newFileName(cp.file);
+      if (!l.ok) { notice = l.error; parsed.proposal = null; }
+      else if (!nm) { notice = "The assistant gave the new file a name that cannot be used, so nothing was saved."; parsed.proposal = null; }
+      else if (nameTaken(l.files, nm)) { notice = `A file called ${nm} already exists in this project, so nothing was saved. Ask for a change to that file instead, or a different name.`; parsed.proposal = null; }
+      else parsed.proposal = { ...cp, file: nm };
+    } else {
     const m = l.ok ? resolveCodeFile(l.files, cp.file) : null;
     const body = m && m.ok ? await codeBody(supabase, m.file.id, m.file.currentRevision) : null;
     if (!l.ok) { notice = l.error; parsed.proposal = null; }
     else if (m && !m.ok) { notice = m.error; parsed.proposal = null; }
     else if (body === null) { notice = "The file's current text could not be read, so nothing was saved."; parsed.proposal = null; }
     else if (m && m.ok) {
-      const a = applyCodeEdits(body, cp.edits);
+      const a = applyCodeEdits(body, cp.edits ?? []);
       if (!a.ok) { notice = `The assistant's code change did not fit the file, so none was saved (${a.error}) Ask it to try again.`; parsed.proposal = null; }
       else { codeBase = m.file.currentRevision; parsed.proposal = { ...cp, resourceId: m.file.id }; }
+    }
     }
   }
   if (parsed.extra > 0) notice = (notice ? notice + " " : "") + "The assistant sent more than one proposal. Only the first was kept.";
@@ -296,12 +305,18 @@ export async function aiPreviewProposal(proposalId: string): Promise<ActionResul
     const stale = rec.status === "draft" && (rec.base_revision ?? 0) !== (f.file?.rev ?? 0);
     return { ok: true, data: { kind: "preview", html: proposal.html, width: proposal.display.width, height: proposal.display.height, label: proposal.display.label, file: path, stale, exists: !!f.file } };
   }
+  if (proposal.kind === "code_change" && proposal.body !== undefined) {
+    const l = await listCodeFiles(g.supabase, rec.project_id); if (!l.ok) return l;
+    const taken = nameTaken(l.files, proposal.file);
+    const h = newFileHunks(proposal.body);
+    return { ok: true, data: { kind: "code_change", isNew: true, fileId: "", file: proposal.file, stale: rec.status === "draft" && taken, currentRevision: 0, hunks: h.hunks, added: h.added, removed: 0, tooBig: false, shownLines: h.hunks[0].lines.length, problem: taken ? `A file called ${proposal.file} now exists.` : null } };
+  }
   if (proposal.kind === "code_change") {
     const t = await codeTarget(g.supabase, rec.project_id, proposal); if (!t.ok) return t;
-    const a = applyCodeEdits(t.body, proposal.edits);
+    const a = applyCodeEdits(t.body, proposal.edits ?? []);
     const stale = rec.status === "draft" && (rec.base_revision !== t.file.currentRevision || !a.ok);
     const h = a.ok ? diffHunks(t.body, a.text) : { hunks: [], added: 0, removed: 0, tooBig: false };
-    return { ok: true, data: { kind: "code_change", fileId: t.file.id, file: t.file.title, stale, currentRevision: t.file.currentRevision, hunks: h.hunks, added: h.added, removed: h.removed, tooBig: h.tooBig, problem: a.ok ? null : a.error } };
+    return { ok: true, data: { kind: "code_change", isNew: false, shownLines: 0, fileId: t.file.id, file: t.file.title, stale, currentRevision: t.file.currentRevision, hunks: h.hunks, added: h.added, removed: h.removed, tooBig: h.tooBig, problem: a.ok ? null : a.error } };
   }
   const cur = rec.step_id ? await liveStep(g.supabase, rec.project_id, rec.step_id) : null;
   if (!cur) return fail("That step no longer exists.");
@@ -394,6 +409,14 @@ export async function aiUndoProposal(proposalId: string): Promise<ActionResult> 
       const w = await supabase.rpc("v2_add_revision", { p_resource: f.file.id, p_body: old.body ?? "", p_expected: f.file.rev, p_note: `undo AI preview: ${rec.title}`.slice(0, 200) });
       if (w.error) return fail(rpcMessage(w.error).message);
     }
+  } else if (proposal.kind === "code_change" && proposal.body !== undefined) {
+    // A file this proposal created: undo puts it away (its history is kept), unless it was edited since.
+    const l = await listCodeFiles(supabase, rec.project_id); if (!l.ok) return l;
+    const f = l.files.find((x) => x.title === proposal.file && x.currentRevision >= 1);
+    if (!f) return fail("That file no longer exists in this project.");
+    if (rec.applied_revision != null && f.currentRevision !== rec.applied_revision) return fail("The file was edited after it was created, so it was not put away automatically. Archive it yourself if you no longer want it.");
+    const a = await supabase.from("resources").update({ archived_at: new Date().toISOString() }).eq("id", f.id).select("id");
+    if (a.error || (a.data ?? []).length !== 1) return fail(a.error ? dbFail(a.error) : "The file could not be put away.");
   } else if (proposal.kind === "code_change") {
     const l = await listCodeFiles(supabase, rec.project_id); if (!l.ok) return l;
     const f = l.files.find((x) => x.id === proposal.resourceId);
@@ -460,11 +483,12 @@ async function applyPreview(supabase: Supa, rec: ProposalRecord, proposal: Previ
 
 // Saves an approved code change as a new version of the file. Nothing is compiled, uploaded or run.
 async function applyCodeChange(supabase: Supa, rec: ProposalRecord, proposal: CodeChangeProposal): Promise<ActionResult<{ revision?: number }>> {
+  if (proposal.body !== undefined) return applyNewFile(supabase, rec, proposal.file, proposal.body);
   const t = await codeTarget(supabase, rec.project_id, proposal); if (!t.ok) return t;
   const markStale = async () => { await supabase.from("ai_proposals").update({ status: "stale", decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft"); refresh(rec.project_id); };
   const msg = "The file changed after this was written, so it was not applied. Ask the assistant to write it again.";
   if (rec.base_revision !== t.file.currentRevision) { await markStale(); return fail(msg); }
-  const a = applyCodeEdits(t.body, proposal.edits);
+  const a = applyCodeEdits(t.body, proposal.edits ?? []);
   if (!a.ok) { await markStale(); return fail(msg); }
   const w = await supabase.rpc("v2_add_revision", { p_resource: t.file.id, p_body: a.text, p_expected: t.file.currentRevision, p_note: `AI change: ${rec.title}`.slice(0, 200) });
   if (w.error) { const m = rpcMessage(w.error); if (m.conflict) { await markStale(); return fail(msg); } return fail(m.message); }
@@ -472,6 +496,26 @@ async function applyCodeChange(supabase: Supa, rec: ProposalRecord, proposal: Co
   const mark = await supabase.from("ai_proposals").update({ status: "applied", applied_revision: revision, applied_at: new Date().toISOString(), decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft").select("id");
   refresh(rec.project_id);
   if (mark.error || (mark.data ?? []).length !== 1) return fail("The file was changed, but the proposal could not be marked as applied. Use the file's history to undo it if needed.");
+  return { ok: true, data: { revision } };
+}
+
+// Creates a brand new code file from an approved proposal. The name must still be free.
+async function applyNewFile(supabase: Supa, rec: ProposalRecord, name: string, body: string): Promise<ActionResult<{ revision?: number }>> {
+  const n = newFileName(name); if (!n) return fail("That file name cannot be used.");
+  const l = await listCodeFiles(supabase, rec.project_id); if (!l.ok) return l;
+  if (nameTaken(l.files, n)) {
+    await supabase.from("ai_proposals").update({ status: "stale", decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft"); refresh(rec.project_id);
+    return fail(`A file called ${n} now exists in this project, so nothing was created. Ask the assistant for a different name.`);
+  }
+  const ins = await supabase.from("resources").insert({ project_id: rec.project_id, kind: "code", title: n, source: "AI new file" }).select("id");
+  if (ins.error || (ins.data ?? []).length !== 1) return fail(ins.error ? dbFail(ins.error) : "The file was not created.");
+  const rid = ins.data![0].id as string;
+  const w = await supabase.rpc("v2_add_revision", { p_resource: rid, p_body: body, p_expected: 0, p_note: `AI new file: ${rec.title}`.slice(0, 200) });
+  if (w.error) { await supabase.from("resources").delete().eq("id", rid); return fail(rpcMessage(w.error).message); }
+  const revision = Number(w.data);
+  const mark = await supabase.from("ai_proposals").update({ status: "applied", applied_revision: revision, applied_at: new Date().toISOString(), decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft").select("id");
+  refresh(rec.project_id);
+  if (mark.error || (mark.data ?? []).length !== 1) return fail("The file was created, but the proposal could not be marked as applied. Use Undo or archive the file if needed.");
   return { ok: true, data: { revision } };
 }
 

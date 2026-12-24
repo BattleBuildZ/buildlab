@@ -298,7 +298,7 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
   const lines = view?.kind === "step_content" ? diffLines(view.before, view.after) : null;
   return (
     <div className="ai-prop" data-testid="ai-proposal" data-status={p.status}>
-      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : p.kind === "code_change" ? "Proposed code change" : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
+      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : p.kind === "code_change" ? (p.baseRevision == null ? "Proposed new file" : "Proposed code change") : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
       {p.summary && <p className="hint">{p.summary}</p>}
       {p.status === "draft" && (
         <div className="ai-row">
@@ -327,7 +327,9 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
       {view?.kind === "code_change" && (
         <div className="stack">
           {view.stale && <div className="ai-problem" role="status">{view.problem ?? "The file changed after this was written."} It cannot be applied. Ask the assistant to write it again.</div>}
-          <p className="hint">{view.file}: {view.added} added, {view.removed} removed. Applying saves a new version of the file. It is not compiled or uploaded.</p>
+          {view.isNew
+            ? <p className="hint">New file {view.file}: {view.added} lines. Applying creates it in this project&rsquo;s code files. It is not compiled or uploaded.</p>
+            : <p className="hint">{view.file}: {view.added} added, {view.removed} removed. Applying saves a new version of the file. It is not compiled or uploaded.</p>}
           {!view.tooBig && <HunkList hunks={view.hunks} />}
         </div>
       )}

@@ -8,6 +8,7 @@ export const CODE_MAX_CHARS = 600_000;           // the same limit the code edit
 export const CODE_MAX_EDITS = 20;
 export const CODE_FIND_MAX = 4_000;
 export const CODE_REPLACE_MAX = 20_000;
+export const CODE_NEW_MAX = 150_000;             // a brand new file; kept under the proposal size limit in the database
 
 export type CodeEdit = { find: string; replace: string };
 export type EditResult = { ok: true; text: string } | { ok: false; error: string; index: number };
@@ -62,4 +63,18 @@ export function diffHunks(before: string, after: string, context = 3): HunkSumma
     cur.lines.push(l);
   });
   return { hunks, added, removed, tooBig: false };
+}
+
+// A safe name for a brand new code file: letters, digits, dot, dash, underscore. No folders, nothing hidden.
+export function newFileName(raw: string): string | null {
+  const n = raw.trim().replace(/^.*[\\/]/, "").replace(/\s+/g, "-");
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(n)) return null;
+  return n;
+}
+export const nameTaken = (files: { title: string; path: string | null }[], name: string) => files.some((f) => f.title.toLowerCase() === name.toLowerCase() || (f.path ?? "").toLowerCase() === name.toLowerCase());
+// What a new file looks like as a "change": every line is an addition, capped so a long file does not flood the page.
+export function newFileHunks(body: string, cap = 600): HunkSummary & { total: number } {
+  const all = body.split("\n"); if (all.length > 1 && all[all.length - 1] === "") all.pop();
+  const lines = all.slice(0, cap).map((text, i) => ({ type: "add" as const, text, a: null, b: i + 1 }));
+  return { hunks: [{ lines, gapBefore: 0 }], added: all.length, removed: 0, tooBig: false, total: all.length };
 }

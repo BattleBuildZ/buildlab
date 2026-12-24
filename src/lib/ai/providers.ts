@@ -115,6 +115,9 @@ export function mockProvider(): AiProvider {
       if (/hack the bench|turn on the saw|upload the firmware|mark .* passed|buy/i.test(last)) text += " I cannot start equipment, upload firmware, buy things or mark tests as passed. You do those yourself.";
       if (/\bscoreboard\b/i.test(last) && canPropose) {
         text += "\n\nHere is a scoreboard for the 240 x 240 screen. It is a picture to try, not firmware.\n\n```buildlab-proposal\n" + JSON.stringify(MOCK_SCOREBOARD) + "\n```";
+      } else if (/\b(new|create|start|write)\b[^.]*\b(sketch|code file|new file)\b/i.test(last) && canPropose) {
+        const file = { kind: "code_change", title: "First sketch", summary: "A starting sketch with named pins to fill in.", file: "scoreboard.ino", body: "// Starting sketch written by the test provider. Not compiled or tested.\n#define PIN_BUTTON_A -1  // not recorded in BuildLab: set this from your wiring\n#define PIN_BUTTON_B -1  // not recorded in BuildLab: set this from your wiring\n\nint scoreA = 0;\nint scoreB = 0;\n\nvoid setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  delay(10);\n}\n" };
+        text += "\n\nHere is a starting sketch. It has not been compiled or tested, and the button pins are left for you to set.\n\n```buildlab-proposal\n" + JSON.stringify(file) + "\n```";
       } else if (/\b(change|update|edit)\b[^.]*\bcode\b|\bcode change\b/i.test(last) && canPropose) {
         const f = /^--- (.+?) \(version \d+\)\n([^\n]+)/m.exec(req.system);
         if (f) {

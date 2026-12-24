@@ -48,7 +48,8 @@ export default function CodeView({ projectId, tick, draft }: { projectId: string
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  if (files && files.length === 0) {
+  const noFiles = !!files && files.length === 0;
+  if (noFiles && !draft) {
     return (
       <div className="aw-empty" data-testid="code-empty">
         <h2>No code files yet</h2>
@@ -62,7 +63,8 @@ export default function CodeView({ projectId, tick, draft }: { projectId: string
   return (
     <div className="aw-code" data-testid="code-view">
       {err && <div className="ai-problem" role="alert">{err}</div>}
-      <div className="aw-code-bar">
+      {noFiles && <p className="hint" data-testid="code-nofiles">This project has no code files yet. Applying the new file below creates the first one.</p>}
+      {!noFiles && <div className="aw-code-bar">
         <select aria-label="Code file" className="input" value={selId ?? ""} onChange={(e) => choose(e.target.value)}>
           {(files ?? []).map((f) => <option key={f.id} value={f.id}>{f.title}{f.isPreview ? " (screen preview)" : ""}</option>)}
         </select>
@@ -72,16 +74,19 @@ export default function CodeView({ projectId, tick, draft }: { projectId: string
         <button type="button" className="btn btn-sm" onClick={copy} disabled={!shown}>{copied ? "Copied" : "Copy"}</button>
         <button type="button" className="btn btn-sm" onClick={download} disabled={!shown}>Download</button>
         {shown && <Link className="btn btn-sm" href={`/projects/${projectId}/code/${shown.id}`}>Open in editor</Link>}
-      </div>
+      </div>}
       {draft && (
         <section className="aw-code-draft" aria-label="Proposed change" data-testid="code-draft">
-          <p><strong>Proposed change to {draft.file}</strong>: {draft.added} added, {draft.removed} removed. Nothing is changed until you press Apply changes in the chat.</p>
+          {draft.isNew
+            ? <p><strong>Proposed new file {draft.file}</strong>: {draft.added} lines. Nothing is created until you press Apply changes in the chat.</p>
+            : <p><strong>Proposed change to {draft.file}</strong>: {draft.added} added, {draft.removed} removed. Nothing is changed until you press Apply changes in the chat.</p>}
           {draft.stale && <div className="ai-problem" role="status">{draft.problem ?? "The file changed after this was written."} It cannot be applied. Ask the assistant to write it again.</div>}
           {draft.tooBig ? <p className="hint">This file is too long to show line by line here. Apply it only if you trust the summary.</p> : <HunkList hunks={draft.hunks} />}
+          {draft.isNew && draft.added > draft.shownLines && <p className="hint">Showing the first {draft.shownLines} of {draft.added} lines.</p>}
         </section>
       )}
       {old && <p className="hint" role="status">You are looking at version {shown.revision}, not the current version ({shown.currentRevision}). To make it current, use Open in editor and restore it.</p>}
-      {shown ? (
+      {noFiles ? null : shown ? (
         <pre className="aw-codebox" aria-label={`Text of ${shown.title}`} tabIndex={0}>
           {lines.slice(0, MAX_LINES).map((l, i) => <span className="aw-cl" key={i}><span className="aw-ln" aria-hidden="true">{i + 1}</span>{l || " "}</span>)}
           {lines.length > MAX_LINES && <span className="hint">Showing the first {MAX_LINES} lines of {lines.length}. Copy or Download gives you all of it.</span>}

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { hasActiveContent, validateGuide, type Issue } from "@/lib/build/guide";
 import type { ExBlock, ExCheck } from "@/lib/build/merge";
 import { checkDisplay, checkPreviewHtml, previewPath } from "@/lib/ai/preview";
-import { CODE_FIND_MAX, CODE_MAX_EDITS, CODE_REPLACE_MAX } from "@/lib/ai/code";
+import { CODE_FIND_MAX, CODE_MAX_EDITS, CODE_NEW_MAX, CODE_REPLACE_MAX, newFileName } from "@/lib/ai/code";
 
 const AUTHORED = ["text", "warning", "action", "troubleshooting", "note"] as const;
 const KEPT = new Set(["resource", "media"]); // blocks the assistant cannot author or remove: they point at files, models and photos
@@ -33,9 +33,14 @@ export const previewSchema = z.object({
 export const codeChangeSchema = z.object({
   kind: z.literal("code_change"), title: txt(120), summary: z.string().trim().max(300).default(""),
   file: z.string().trim().min(1).max(200),
-  edits: z.array(z.object({ find: z.string().min(1).max(CODE_FIND_MAX), replace: z.string().max(CODE_REPLACE_MAX) }).strict()).min(1).max(CODE_MAX_EDITS),
+  // Either exact edits to an existing file, or the whole text of a brand new file (never both).
+  edits: z.array(z.object({ find: z.string().min(1).max(CODE_FIND_MAX), replace: z.string().max(CODE_REPLACE_MAX) }).strict()).min(1).max(CODE_MAX_EDITS).optional(),
+  body: z.string().min(1).max(CODE_NEW_MAX).optional(),
   resourceId: z.string().uuid().optional(),
-}).strict();
+}).strict().superRefine((c, ctx) => {
+  if ((c.edits === undefined) === (c.body === undefined)) ctx.addIssue({ code: "custom", message: "A code proposal is either edits to an existing file or the text of a new file." });
+  if (c.body !== undefined && !newFileName(c.file)) ctx.addIssue({ code: "custom", message: "A new file needs a plain name such as scoreboard.ino (letters, digits, dot, dash, underscore)." });
+});
 export const proposalSchema = z.discriminatedUnion("kind", [stepContentSchema, newStepsSchema, previewSchema, codeChangeSchema]);
 export type CodeChangeProposal = z.infer<typeof codeChangeSchema>;
 export type PreviewProposal = z.infer<typeof previewSchema>;

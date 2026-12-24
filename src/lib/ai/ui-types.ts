@@ -10,7 +10,7 @@ export type PanelStatus =
   | { state: "off" | "setup"; reason: string }
   | { state: "ready"; enabled: boolean; projectEnabled: boolean; problem: string | null; provider: ProviderId; model: string; level: Level; limitCents: number; spentMicros: number; providers: ProviderId[] };
 export type PreviewData = { kind: "step_content"; stale: boolean; currentRevision: number | null; before: string; after: string; stepTitle: string } | { kind: "new_steps"; text: string; count: number }
-  | { kind: "code_change"; fileId: string; file: string; stale: boolean; currentRevision: number; hunks: Hunk[]; added: number; removed: number; tooBig: boolean; problem: string | null }
+  | { kind: "code_change"; isNew: boolean; shownLines: number; fileId: string; file: string; stale: boolean; currentRevision: number; hunks: Hunk[]; added: number; removed: number; tooBig: boolean; problem: string | null }
   | { kind: "preview"; html: string; width: number; height: number; label: string; file: string; stale: boolean; exists: boolean };
 // A screen preview shown in the workspace: the page, the screen size, and where it stands.
 export type ScreenPreview = { proposalId: string | null; title: string; file: string; html: string; width: number; height: number; label: string; status: "draft" | "applied" | "saved"; resourceId: string | null };

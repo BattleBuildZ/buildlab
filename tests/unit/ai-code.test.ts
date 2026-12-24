@@ -79,7 +79,40 @@ describe("test provider code change", () => {
     expect(p.proposal?.kind).toBe("code_change");
     if (p.proposal?.kind === "code_change") {
       expect(p.proposal.file).toBe("main.ino");
-      expect(applyCodeEdits("#include <Arduino.h>\nint score = 0;\n", p.proposal.edits).ok).toBe(true);
+      expect(applyCodeEdits("#include <Arduino.h>\nint score = 0;\n", p.proposal.edits ?? []).ok).toBe(true);
     }
+  });
+});
+
+import { nameTaken, newFileHunks, newFileName } from "@/lib/ai/code";
+describe("new code files", () => {
+  it("accepts plain names only", () => {
+    expect(newFileName("scoreboard.ino")).toBe("scoreboard.ino");
+    expect(newFileName(" my sketch.ino ")).toBe("my-sketch.ino");
+    expect(newFileName("../../etc/passwd")).toBe("passwd");
+    expect(newFileName("preview/x.html")).toBe("x.html");
+    for (const bad of ["", ".hidden", "-x", "a/", "name with $.ino", "x".repeat(101)]) expect(newFileName(bad), bad).toBeNull();
+  });
+  it("sees a taken name by title or path, ignoring case", () => {
+    expect(nameTaken([{ title: "Main.ino", path: null }], "main.ino")).toBe(true);
+    expect(nameTaken([{ title: "x", path: "src/a.ino" }], "SRC/a.ino")).toBe(true);
+    expect(nameTaken([{ title: "x", path: null }], "y")).toBe(false);
+  });
+  it("shows a new file as all additions and caps what is shown", () => {
+    const h = newFileHunks("a\nb\nc\n"); expect(h.added).toBe(3); expect(h.hunks[0].lines.map((l) => l.type)).toEqual(["add", "add", "add"]);
+    const big = newFileHunks(Array.from({ length: 1000 }, (_, i) => String(i)).join("\n")); expect(big.added).toBe(1000); expect(big.hunks[0].lines.length).toBe(600);
+  });
+  it("a code proposal is edits or a body, never both or neither", () => {
+    const base = { kind: "code_change", title: "t", file: "a.ino" };
+    expect(proposalSchema.safeParse({ ...base, body: "int x;" }).success).toBe(true);
+    expect(proposalSchema.safeParse({ ...base, body: "int x;", edits: [{ find: "a", replace: "b" }] }).success).toBe(false);
+    expect(proposalSchema.safeParse(base).success).toBe(false);
+    expect(proposalSchema.safeParse({ ...base, file: "../a b/.ino", body: "x" }).success).toBe(false);
+    expect(proposalSchema.safeParse({ ...base, body: "x".repeat(150_001) }).success).toBe(false);
+  });
+  it("the test provider offers a first sketch that passes the checks", async () => {
+    const r = await mockProvider().complete({ model: "mock-1", system: "PROPOSALS ARE ALLOWED. LEVEL: beginner", messages: [{ role: "user", content: "Create a new sketch file for the display" }], maxTokens: 100 });
+    const p = parseReply(r.text); expect(p.error).toBeNull(); expect(p.proposal?.kind).toBe("code_change");
+    if (p.proposal?.kind === "code_change") { expect(p.proposal.body).toContain("-1"); expect(p.proposal.file).toBe("scoreboard.ino"); }
   });
 });
