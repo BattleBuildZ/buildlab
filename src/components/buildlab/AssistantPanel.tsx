@@ -10,6 +10,8 @@ import Markdown from "./Markdown";
 import { Icon, Logo } from "./icons";
 import Workspace from "./workspace/Workspace";
 import ScreenPreviewView from "./workspace/ScreenPreviewView";
+import CodeView from "./workspace/CodeView";
+import HunkList from "./workspace/HunkList";
 import { diffLines } from "@/lib/build/diff";
 import { getWorkspaceOpen, setWorkspaceOpen, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
@@ -66,6 +68,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   const [thinking, setThinking] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [screen, setScreen] = useState<ScreenPreview | null>(null);
+  const [codeDraft, setCodeDraft] = useState<Extract<PreviewData, { kind: "code_change" }> | null>(null);
   const send = useRun();
   const tail = useRef<HTMLDivElement>(null);
 
@@ -94,6 +97,18 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
     aiScreenPreview(projectId, liveId).then((r) => { if (alive && r.ok) setScreen(r.data ?? null); }).catch(() => { /* the view keeps what it had */ });
     return () => { alive = false; };
   }, [open, projectId, liveId, liveStatus, tick]);
+  // The Code view shows the newest code change that is still waiting for a decision.
+  const draftCodeId = (() => { const l = [...(detailRaw?.proposals ?? [])].reverse().find((x) => x.kind === "code_change" && x.status === "draft"); return l && detailRaw?.conv.id === active ? l.id : null; })();
+  useEffect(() => {
+    if (!open || !draftCodeId) return;
+    let alive = true;
+    aiPreviewProposal(draftCodeId).then((r) => { if (alive) setCodeDraft(r.ok && r.data?.kind === "code_change" ? r.data : null); }).catch(() => { if (alive) setCodeDraft(null); });
+    return () => { alive = false; };
+  }, [open, draftCodeId, tick]);
+  const shownDraft = draftCodeId ? codeDraft : null;
+  // The newest draft of either kind brings its tab to the front once.
+  const newestDraft = [...(detailRaw?.proposals ?? [])].reverse().find((x) => (x.kind === "preview" || x.kind === "code_change") && x.status === "draft");
+  const nudge = newestDraft && detailRaw?.conv.id === active ? { id: newestDraft.kind === "preview" ? "preview" : "code", key: newestDraft.id } : null;
   useEffect(() => { tail.current?.scrollIntoView?.({ block: "end" }); }, [detailRaw?.messages.length, thinking]);
 
   const detail = active && detailRaw?.conv.id === active ? detailRaw : null;
@@ -223,6 +238,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   ) : null;
   const compose = projectId && ready ? (
     <>
+      {canAsk && mode === "ask" && <p className="hint" data-testid="ai-ask-hint">Ask mode: the assistant only answers. For a screen preview or a code change, open the history icon at the top of the chat and set Permission to Suggest.</p>}
       <form className={`ai-compose${inWorkspace ? " aw-form" : ""}`} onSubmit={(e) => { e.preventDefault(); void submit(text); }}>
         <label className={inWorkspace ? "label aw-sr" : "label"} htmlFor="ai-text">Your question</label>
         <div className={inWorkspace ? "aw-compose-row" : undefined}>
@@ -259,7 +275,7 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       )}
       {inWorkspace && createPortal(
         <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) setOpen(() => false); }}>
-          <Workspace onClose={() => setOpen(() => false)} views={[{ id: "preview", label: "Preview", icon: <Icon name="monitor" size={18} />, node: <ScreenPreviewView p={screen} /> }]}
+          <Workspace onClose={() => setOpen(() => false)} nudge={nudge} views={[{ id: "preview", label: "Preview", icon: <Icon name="monitor" size={18} />, node: <ScreenPreviewView p={screen} /> }, ...(projectId ? [{ id: "code", label: "Code", icon: <Icon name="code" size={18} />, node: <CodeView projectId={projectId} tick={tick} draft={shownDraft} /> }] : [])]}
             leftActions={projectId && ready ? <button type="button" className="aw-ico" aria-label="Conversations and options" title="Conversations and options" aria-expanded={histOpen} onClick={() => setHistOpen((o) => !o)}><Icon name="history" size={20} /></button> : null}
             leftOverlay={histOpen && controls ? <div className="aw-pop" role="region" aria-label="Conversations and options" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHistOpen(false); } }}>{controls}</div> : null}
             left={
@@ -282,12 +298,12 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
   const lines = view?.kind === "step_content" ? diffLines(view.before, view.after) : null;
   return (
     <div className="ai-prop" data-testid="ai-proposal" data-status={p.status}>
-      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
+      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : p.kind === "code_change" ? "Proposed code change" : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
       {p.summary && <p className="hint">{p.summary}</p>}
       {p.status === "draft" && (
         <div className="ai-row">
           <button type="button" className="btn btn-sm" disabled={r.pending} onClick={() => r.run(() => aiPreviewProposal(p.id), (d) => d && setView(d))}>{view ? "Refresh preview" : "Preview"}</button>
-          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || ((view.kind === "step_content" || view.kind === "preview") && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
+          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || ((view.kind === "step_content" || view.kind === "preview" || view.kind === "code_change") && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
           <button type="button" className="btn btn-sm btn-ghost" disabled={r.pending} onClick={() => act(() => aiRejectProposal(p.id))}>Discard</button>
         </div>
       )}
@@ -306,6 +322,13 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
         <div className="stack">
           {view.stale && <div className="ai-problem" role="status">The preview file changed after this was written. It cannot be applied. Ask the assistant to write it again.</div>}
           <p className="hint">Shown in the Preview tab on the right ({view.width} × {view.height}). Applying saves it as a new version of {view.file}{view.exists ? "" : " (a new file)"}.</p>
+        </div>
+      )}
+      {view?.kind === "code_change" && (
+        <div className="stack">
+          {view.stale && <div className="ai-problem" role="status">{view.problem ?? "The file changed after this was written."} It cannot be applied. Ask the assistant to write it again.</div>}
+          <p className="hint">{view.file}: {view.added} added, {view.removed} removed. Applying saves a new version of the file. It is not compiled or uploaded.</p>
+          {!view.tooBig && <HunkList hunks={view.hunks} />}
         </div>
       )}
       {view?.kind === "new_steps" && <pre className="bl-src" aria-label="New steps">{view.text}</pre>}

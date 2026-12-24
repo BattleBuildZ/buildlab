@@ -77,13 +77,13 @@ export async function loadContextData(supabase: Supa, projectId: string, stepId:
   // Code: current versions of code resources, the ones used by the selected step first.
   const sel = b.steps.find((s) => s.id === stepId) ?? null;
   const used = new Set((sel?.blocks ?? []).map((x) => x.resourceId).filter(Boolean));
-  const code = b.resources.filter((r) => r.kind === "code" && !r.archived && r.currentRevision > 0).sort((a, c) => Number(used.has(c.id)) - Number(used.has(a.id))).slice(0, 4);
+  const code = b.resources.filter((r) => r.kind === "code" && !r.archived && r.currentRevision > 0).sort((a, c) => Number(used.has(c.id)) - Number(used.has(a.id)) || Number(c.path?.startsWith("preview/") ?? false) * -1 - Number(a.path?.startsWith("preview/") ?? false) * -1).slice(0, 4);
   const codeExcerpts: ContextData["codeExcerpts"] = [];
   if (code.length) {
     const revs = await opt(supabase.from("resource_revisions").select("resource_id,revision,body").in("resource_id", code.map((c) => c.id)), [] as { resource_id: string; revision: number; body: string | null }[]);
     for (const c of code) {
       const r = revs.find((x) => x.resource_id === c.id && x.revision === c.currentRevision);
-      if (r?.body) codeExcerpts.push({ title: c.title, revision: c.currentRevision, text: r.body.length > 6000 ? r.body.slice(0, 6000) + "\n… (shortened)" : r.body });
+      if (r?.body) codeExcerpts.push({ title: c.title, revision: c.currentRevision, text: r.body.length > 9000 ? r.body.slice(0, 9000) + "\n… (shortened)" : r.body });
     }
   }
   return {

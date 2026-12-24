@@ -15,13 +15,16 @@ function loadSplit(): number {
 
 // The split screen: the conversation on the left, the working area on the right, a draggable divider between them.
 // Either side can fill the whole area, and both scroll on their own. On a phone it becomes two tabs.
-export default function Workspace({ left, leftActions, leftOverlay, views, onClose }: { left: React.ReactNode; leftActions?: React.ReactNode; leftOverlay?: React.ReactNode; views: WorkspaceView[]; onClose: () => void }) {
+export default function Workspace({ left, leftActions, leftOverlay, views, nudge, onClose }: { nudge?: { id: string; key: string } | null; left: React.ReactNode; leftActions?: React.ReactNode; leftOverlay?: React.ReactNode; views: WorkspaceView[]; onClose: () => void }) {
   const [frac, setFrac] = useState(loadSplit);
   const [focus, setFocus] = useState<Focus>("both");
   const [tab, setTab] = useState<"chat" | "work">("chat");
   const [viewId, setViewId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  // A new draft from the assistant brings its own view to the front, once. After that the person is free to pick another.
+  const [seenNudge, setSeenNudge] = useState<string | null>(null);
+  if (nudge && nudge.key !== seenNudge) { setSeenNudge(nudge.key); if (views.some((v) => v.id === nudge.id)) setViewId(nudge.id); }
   const view = views.find((v) => v.id === viewId) ?? views[0] ?? null;
 
   const save = (f: number) => { try { window.localStorage.setItem(KEY, String(f)); } catch { /* private mode: the split just is not remembered */ } };

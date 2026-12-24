@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { buildContext, type ManifestItem } from "@/lib/ai/context";
 import { systemPrompt } from "@/lib/ai/prompt";
-import { newStepsGuide, newStepsText, parseReply, proposedText, stepContentDoc, stepText, isStale, proposalSchema, type CurrentStep, type NewStepsProposal, type PreviewProposal, type Proposal, type StepContentProposal } from "@/lib/ai/proposal";
+import { newStepsGuide, newStepsText, parseReply, proposedText, stepContentDoc, stepText, isStale, proposalSchema, type CurrentStep, type CodeChangeProposal, type NewStepsProposal, type PreviewProposal, type Proposal, type StepContentProposal } from "@/lib/ai/proposal";
 import { PREVIEW_DIR, checkPreviewHtml, isPreviewPath, previewPath } from "@/lib/ai/preview";
+import { applyCodeEdits, diffHunks, resolveCodeFile, type CodeFileRef } from "@/lib/ai/code";
 import { aiFlag, checkBudget, costMicros, getProvider, modelFor, worstCaseMicros } from "@/lib/ai/providers";
 import { AiError, LEVELS, MODES, PROVIDERS, canApplyIn, canPropose, type Level, type Mode, type ProviderId } from "@/lib/ai/types";
-import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
+import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PreviewData, PropRow, ScreenPreview, CodeFileRow, CodeFileData } from "@/lib/ai/ui-types";
 import type { ActionResult } from "@/lib/result";
 import { AI_SETUP, loadContextData, loadStatus, providerUsable, spentThisMonth } from "@/lib/server/ai-data";
 import { isMissing } from "@/lib/server/db";
@@ -199,6 +200,21 @@ export async function aiSend(input: unknown): Promise<ActionResult<{ conversatio
     const f = await findPreviewFile(supabase, projectId, previewPath(parsed.proposal.file) ?? "");
     if (!f.ok) { notice = f.error; parsed.proposal = null; } else previewBase = f.file && f.file.rev > 0 ? f.file.rev : null;
   }
+  let codeBase: number | null = null;
+  if (parsed.proposal?.kind === "code_change") {
+    const cp = parsed.proposal;
+    const l = await listCodeFiles(supabase, projectId);
+    const m = l.ok ? resolveCodeFile(l.files, cp.file) : null;
+    const body = m && m.ok ? await codeBody(supabase, m.file.id, m.file.currentRevision) : null;
+    if (!l.ok) { notice = l.error; parsed.proposal = null; }
+    else if (m && !m.ok) { notice = m.error; parsed.proposal = null; }
+    else if (body === null) { notice = "The file's current text could not be read, so nothing was saved."; parsed.proposal = null; }
+    else if (m && m.ok) {
+      const a = applyCodeEdits(body, cp.edits);
+      if (!a.ok) { notice = `The assistant's code change did not fit the file, so none was saved (${a.error}) Ask it to try again.`; parsed.proposal = null; }
+      else { codeBase = m.file.currentRevision; parsed.proposal = { ...cp, resourceId: m.file.id }; }
+    }
+  }
   if (parsed.extra > 0) notice = (notice ? notice + " " : "") + "The assistant sent more than one proposal. Only the first was kept.";
   const am = await supabase.from("ai_messages").insert({ project_id: projectId, conversation_id: conv.id, role: "assistant", content: prose, context: { manifest: ctx.manifest, truncated: ctx.truncated, level, mode }, usage_id: usageId }).select("id");
   if (am.error || (am.data ?? []).length !== 1) return fail(am.error ? dbFail(am.error) : "The answer was not saved.");
@@ -206,7 +222,7 @@ export async function aiSend(input: unknown): Promise<ActionResult<{ conversatio
     const pr = parsed.proposal;
     const ins = await supabase.from("ai_proposals").insert({
       project_id: projectId, conversation_id: conv.id, message_id: am.data![0].id, step_id: pr.kind === "step_content" ? step!.id : null, kind: pr.kind, title: pr.title, summary: pr.summary || null,
-      payload: pr, base_revision: pr.kind === "step_content" ? step!.revision : pr.kind === "preview" ? previewBase : null,
+      payload: pr, base_revision: pr.kind === "step_content" ? step!.revision : pr.kind === "preview" ? previewBase : pr.kind === "code_change" ? codeBase : null,
     });
     if (ins.error) notice = "The answer was saved, but its proposed change could not be: " + dbFail(ins.error);
   }
@@ -223,6 +239,29 @@ async function findPreviewFile(supabase: Supa, projectId: string, path: string):
   if (r.error) return fail(dbFail(r.error));
   const x = r.data?.[0];
   return { ok: true, file: x ? { id: x.id as string, rev: Number(x.current_revision) } : null };
+}
+
+/* ------------------------------------------------------------------ code files the assistant may change */
+
+async function listCodeFiles(supabase: Supa, projectId: string): Promise<{ ok: true; files: (CodeFileRef & { updatedAt: string })[] } | { ok: false; error: string }> {
+  const r = await supabase.from("resources").select("id,title,path,current_revision,updated_at").eq("project_id", projectId).eq("kind", "code").is("archived_at", null).order("title").limit(300);
+  if (r.error) return fail(dbFail(r.error));
+  return { ok: true, files: (r.data ?? []).map((x) => ({ id: x.id as string, title: x.title as string, path: (x.path as string | null) ?? null, currentRevision: Number(x.current_revision), updatedAt: x.updated_at as string })) };
+}
+async function codeBody(supabase: Supa, resourceId: string, revision: number): Promise<string | null> {
+  const r = await supabase.from("resource_revisions").select("body").eq("resource_id", resourceId).eq("revision", revision).maybeSingle();
+  return r.error || !r.data ? null : ((r.data.body as string | null) ?? "");
+}
+// The file a stored code proposal points at, checked again now: it must still be this project's, live, and not a screen preview.
+async function codeTarget(supabase: Supa, projectId: string, p: CodeChangeProposal): Promise<{ ok: true; file: CodeFileRef; body: string } | { ok: false; error: string }> {
+  if (!p.resourceId) return fail("That proposal does not say which file it changes.");
+  const l = await listCodeFiles(supabase, projectId); if (!l.ok) return l;
+  const f = l.files.find((x) => x.id === p.resourceId);
+  if (!f) return fail("That file no longer exists in this project.");
+  if (isPreviewPath(f.path)) return fail("That file is a screen preview, so it cannot be changed this way.");
+  const body = f.currentRevision > 0 ? await codeBody(supabase, f.id, f.currentRevision) : null;
+  if (body === null) return fail("The file's current text could not be read.");
+  return { ok: true, file: f, body };
 }
 
 /* ------------------------------------------------------------------ proposals: preview, apply, undo, reject */
@@ -257,6 +296,13 @@ export async function aiPreviewProposal(proposalId: string): Promise<ActionResul
     const stale = rec.status === "draft" && (rec.base_revision ?? 0) !== (f.file?.rev ?? 0);
     return { ok: true, data: { kind: "preview", html: proposal.html, width: proposal.display.width, height: proposal.display.height, label: proposal.display.label, file: path, stale, exists: !!f.file } };
   }
+  if (proposal.kind === "code_change") {
+    const t = await codeTarget(g.supabase, rec.project_id, proposal); if (!t.ok) return t;
+    const a = applyCodeEdits(t.body, proposal.edits);
+    const stale = rec.status === "draft" && (rec.base_revision !== t.file.currentRevision || !a.ok);
+    const h = a.ok ? diffHunks(t.body, a.text) : { hunks: [], added: 0, removed: 0, tooBig: false };
+    return { ok: true, data: { kind: "code_change", fileId: t.file.id, file: t.file.title, stale, currentRevision: t.file.currentRevision, hunks: h.hunks, added: h.added, removed: h.removed, tooBig: h.tooBig, problem: a.ok ? null : a.error } };
+  }
   const cur = rec.step_id ? await liveStep(g.supabase, rec.project_id, rec.step_id) : null;
   if (!cur) return fail("That step no longer exists.");
   // The "before" shown is the step as it is now, so what you review is what would change.
@@ -284,6 +330,7 @@ export async function aiApplyProposal(proposalId: string): Promise<ActionResult<
   if (rec.status !== "draft") return fail(rec.status === "applied" ? "That change was already applied." : "That proposal is no longer waiting to be applied.");
 
   if (proposal.kind === "preview") return applyPreview(supabase, rec, proposal);
+  if (proposal.kind === "code_change") return applyCodeChange(supabase, rec, proposal);
 
   if (proposal.kind === "step_content") {
     if (!rec.step_id) return fail("That step no longer exists.");
@@ -347,6 +394,16 @@ export async function aiUndoProposal(proposalId: string): Promise<ActionResult> 
       const w = await supabase.rpc("v2_add_revision", { p_resource: f.file.id, p_body: old.body ?? "", p_expected: f.file.rev, p_note: `undo AI preview: ${rec.title}`.slice(0, 200) });
       if (w.error) return fail(rpcMessage(w.error).message);
     }
+  } else if (proposal.kind === "code_change") {
+    const l = await listCodeFiles(supabase, rec.project_id); if (!l.ok) return l;
+    const f = l.files.find((x) => x.id === proposal.resourceId);
+    if (!f) return fail("That file no longer exists in this project.");
+    if (rec.applied_revision != null && f.currentRevision !== rec.applied_revision) return fail("The file was edited after this change, so it was not undone automatically. Restore the version you want from the file's history.");
+    if (rec.base_revision == null) return fail("The earlier version is not recorded.");
+    const old = await codeBody(supabase, f.id, rec.base_revision);
+    if (old === null) return fail("The earlier version is no longer available.");
+    const w = await supabase.rpc("v2_add_revision", { p_resource: f.id, p_body: old, p_expected: f.currentRevision, p_note: `undo AI change: ${rec.title}`.slice(0, 200) });
+    if (w.error) return fail(rpcMessage(w.error).message);
   } else if (proposal.kind === "step_content") {
     if (!rec.step_id || rec.base_revision == null) return fail("That step no longer exists.");
     const cur = await liveStep(supabase, rec.project_id, rec.step_id);
@@ -399,6 +456,46 @@ async function applyPreview(supabase: Supa, rec: ProposalRecord, proposal: Previ
   refresh(rec.project_id);
   if (mark.error || (mark.data ?? []).length !== 1) return fail("The preview was saved, but the proposal could not be marked as applied. Use the file's history to undo it if needed.");
   return { ok: true, data: { revision } };
+}
+
+// Saves an approved code change as a new version of the file. Nothing is compiled, uploaded or run.
+async function applyCodeChange(supabase: Supa, rec: ProposalRecord, proposal: CodeChangeProposal): Promise<ActionResult<{ revision?: number }>> {
+  const t = await codeTarget(supabase, rec.project_id, proposal); if (!t.ok) return t;
+  const markStale = async () => { await supabase.from("ai_proposals").update({ status: "stale", decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft"); refresh(rec.project_id); };
+  const msg = "The file changed after this was written, so it was not applied. Ask the assistant to write it again.";
+  if (rec.base_revision !== t.file.currentRevision) { await markStale(); return fail(msg); }
+  const a = applyCodeEdits(t.body, proposal.edits);
+  if (!a.ok) { await markStale(); return fail(msg); }
+  const w = await supabase.rpc("v2_add_revision", { p_resource: t.file.id, p_body: a.text, p_expected: t.file.currentRevision, p_note: `AI change: ${rec.title}`.slice(0, 200) });
+  if (w.error) { const m = rpcMessage(w.error); if (m.conflict) { await markStale(); return fail(msg); } return fail(m.message); }
+  const revision = Number(w.data);
+  const mark = await supabase.from("ai_proposals").update({ status: "applied", applied_revision: revision, applied_at: new Date().toISOString(), decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft").select("id");
+  refresh(rec.project_id);
+  if (mark.error || (mark.data ?? []).length !== 1) return fail("The file was changed, but the proposal could not be marked as applied. Use the file's history to undo it if needed.");
+  return { ok: true, data: { revision } };
+}
+
+// The Code view: the project's code files, and one file at a chosen version.
+export async function aiCodeFiles(projectId: string): Promise<ActionResult<CodeFileRow[]>> {
+  const g = await read(); if (!g.ok) return g;
+  if (!uuid.safeParse(projectId).success) return fail("Unknown project.");
+  const l = await listCodeFiles(g.supabase, projectId); if (!l.ok) return l;
+  return { ok: true, data: l.files.filter((f) => f.currentRevision > 0).map((f) => ({ id: f.id, title: f.title, path: f.path, currentRevision: f.currentRevision, updatedAt: f.updatedAt, isPreview: isPreviewPath(f.path) })).sort((a, b) => Number(a.isPreview) - Number(b.isPreview) || b.updatedAt.localeCompare(a.updatedAt)) };
+}
+export async function aiCodeFile(projectId: string, resourceId: string, revision: number | null): Promise<ActionResult<CodeFileData>> {
+  const g = await read(); if (!g.ok) return g;
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(resourceId).success) return fail("Unknown file.");
+  if (revision !== null && !(Number.isInteger(revision) && revision >= 1)) return fail("Unknown version.");
+  const { supabase } = g;
+  const l = await listCodeFiles(supabase, projectId); if (!l.ok) return l;
+  const f = l.files.find((x) => x.id === resourceId);
+  if (!f || f.currentRevision < 1) return fail("That file no longer exists.");
+  const rv = await supabase.from("resource_revisions").select("revision,note,created_at").eq("resource_id", resourceId).order("revision", { ascending: false }).limit(100);
+  if (rv.error) return fail(dbFail(rv.error));
+  const want = revision ?? f.currentRevision;
+  const body = await codeBody(supabase, resourceId, want);
+  if (body === null) return fail("That version is no longer available.");
+  return { ok: true, data: { id: f.id, title: f.title, path: f.path, revision: want, currentRevision: f.currentRevision, body, revisions: (rv.data ?? []).map((x) => ({ revision: Number(x.revision), note: (x.note as string | null) ?? "", createdAt: x.created_at as string })) } };
 }
 
 // What the workspace's Preview view shows: a chosen proposal (draft or applied), or else the newest saved preview file.

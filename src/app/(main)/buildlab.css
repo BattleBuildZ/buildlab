@@ -404,3 +404,15 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .aw-sp-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .aw-sp-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .aw-sp-note { max-width: 460px; text-align: center; margin: 0; }
+
+/* ---- code view (workspace right pane) */
+.aw-code { display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
+.aw-code-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.aw-code-bar select { width: auto; max-width: 100%; min-width: 0; flex: 1 1 160px; }
+.aw-code-draft { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.aw-code-draft p { margin: 0; }
+.aw-gap { margin: 4px 0 !important; }
+.aw-codebox { margin: 0; background: #fff; border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 0; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.5; tab-size: 2; max-height: 70vh; }
+.aw-cl { display: block; padding: 0 10px 0 0; white-space: pre; }
+.aw-ln { display: inline-block; width: 46px; padding-right: 10px; text-align: right; color: var(--ink-faint); user-select: none; }
+.aw-code-bar select:nth-of-type(2) { flex: 2 1 230px; }

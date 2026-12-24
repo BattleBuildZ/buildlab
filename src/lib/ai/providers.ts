@@ -115,6 +115,12 @@ export function mockProvider(): AiProvider {
       if (/hack the bench|turn on the saw|upload the firmware|mark .* passed|buy/i.test(last)) text += " I cannot start equipment, upload firmware, buy things or mark tests as passed. You do those yourself.";
       if (/\bscoreboard\b/i.test(last) && canPropose) {
         text += "\n\nHere is a scoreboard for the 240 x 240 screen. It is a picture to try, not firmware.\n\n```buildlab-proposal\n" + JSON.stringify(MOCK_SCOREBOARD) + "\n```";
+      } else if (/\b(change|update|edit)\b[^.]*\bcode\b|\bcode change\b/i.test(last) && canPropose) {
+        const f = /^--- (.+?) \(version \d+\)\n([^\n]+)/m.exec(req.system);
+        if (f) {
+          const edit = { kind: "code_change", title: "Add a note to the code", summary: "Adds one comment line after the first line.", file: f[1], edits: [{ find: f[2], replace: f[2] + "\n// edited by the test provider" }] };
+          text += "\n\nI added one comment line after the first line of " + f[1] + ". It has not been compiled or tested.\n\n```buildlab-proposal\n" + JSON.stringify(edit) + "\n```";
+        } else text += " There is no code file in the project to change.";
       } else if (wantsProposal && canPropose) {
         const stepMatch = /SELECTED STEP ID: ([0-9a-f-]{36})/.exec(req.system);
         const proposal = /\bplan|add steps\b/i.test(last) || !stepMatch
