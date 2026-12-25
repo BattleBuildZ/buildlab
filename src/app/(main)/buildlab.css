@@ -416,3 +416,60 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .aw-cl { display: block; padding: 0 10px 0 0; white-space: pre; }
 .aw-ln { display: inline-block; width: 46px; padding-right: 10px; text-align: right; color: var(--ink-faint); user-select: none; }
 .aw-code-bar select:nth-of-type(2) { flex: 2 1 230px; }
+
+/* ---- project settings card (Overview). Everything below is scoped to .ps so no other screen changes. */
+.ps { --ps-pink: #fadceb; --ps-blue: #d5edff; --ps-yellow: #fff0cf; --ps-purple: #efe3fc; --ps-mint: #ddf3e9; --ps-orange: #ffdfc9; --ps-red: #fde8e8; --ps-sel: #effaf4; --ps-del: #b94343;
+  display: flex; flex-direction: column; gap: 24px; padding: 22px 24px; border-radius: 16px; box-shadow: none; }
+.ps-title { margin: 0; display: flex; align-items: center; gap: 12px; }
+.ps-title .bl-ico { flex: none; }
+.ps-sec + .ps-sec { border-top: 1px solid var(--border); padding-top: 24px; }
+.ps-feat { display: flex; flex-direction: column; gap: 24px; }
+.ps-set { border: 0; padding: 0; margin: 0; min-width: 0; }
+.ps-legend { padding: 0; margin: 0 0 12px; font-size: 18px; font-weight: 800; color: var(--ink); }
+.ps-help { margin: 12px 0 0; }
+.ps-tiles { display: grid; gap: 12px; }
+.ps-tiles-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ps-tiles-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .ps-tiles-6, .ps-tiles-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .ps-tiles-6, .ps-tiles-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps { padding: 18px 16px; } }
+
+.ps-tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 14px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer;
+  transition: background-color .15s, border-color .15s; }
+.ps-tile:hover { background: #fafbf9; border-color: #c5ccc3; }
+.ps-tile[data-checked="true"] { background: var(--ps-sel); border-color: var(--accent); }
+.ps-tile:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ps-tile:has(input:disabled) { opacity: .65; cursor: default; }
+.ps-tile-row { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 64px; gap: 12px; padding: 10px 14px; }
+.ps-tile-row .ps-name { flex: 1; min-width: 0; }
+.ps-ico, .ps-rico { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; color: var(--ink); flex: none; }
+.ps-fico { display: inline-flex; align-items: center; color: var(--ink); flex: none; }
+.ps-name { font-weight: 750; color: var(--ink); overflow-wrap: anywhere; }
+.ps-tone-pink { background: var(--ps-pink); } .ps-tone-blue { background: var(--ps-blue); } .ps-tone-yellow { background: var(--ps-yellow); }
+.ps-tone-purple { background: var(--ps-purple); } .ps-tone-mint { background: var(--ps-mint); color: var(--accent); } .ps-tone-orange { background: var(--ps-orange); }
+.ps-tone-red { background: var(--ps-red); color: var(--ps-del); }
+
+/* the real checkbox stays (keyboard, screen readers, saving); it is drawn as the tile's tick box */
+.ps-check { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 2px solid #9aa59f; border-radius: 6px; background: #fff; cursor: inherit; display: grid; place-content: center; transition: background-color .15s, border-color .15s; }
+.ps-tile:not(.ps-tile-row) .ps-check { position: absolute; top: 14px; right: 14px; }
+.ps-check::after { content: ""; width: 11px; height: 6px; border-left: 2.5px solid #fff; border-bottom: 2.5px solid #fff; transform: rotate(-45deg) translate(1px, -1px); opacity: 0; }
+.ps-check:checked { background: var(--accent); border-color: var(--accent); }
+.ps-check:checked::after { opacity: 1; }
+.ps-check:focus-visible { outline: none; }
+
+/* rows: assistant and delete */
+.ps-row { display: flex; align-items: center; gap: 14px; }
+.ps-rtext { flex: 1; min-width: 0; }
+.ps-rhead { margin: 0 0 2px; font-size: 18px; font-weight: 800; }
+.ps-rtext .hint { margin: 0; }
+.ps-switch { position: relative; flex: none; width: 52px; height: 30px; display: inline-block; cursor: pointer; }
+.ps-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; z-index: 1; }
+.ps-knob { position: absolute; inset: 0; border-radius: 999px; background: #c9d0cb; transition: background-color .15s; }
+.ps-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ps-switch input:checked + .ps-knob { background: var(--accent); }
+.ps-switch input:checked + .ps-knob::after { transform: translateX(22px); }
+.ps-switch:focus-within .ps-knob { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ps-switch:has(input:disabled) { opacity: .6; cursor: default; }
+.ps-delete .btn-danger { background: #fff; color: var(--ps-del); border: 1.5px solid #e9b4b4; border-radius: 10px; font-weight: 750; padding-inline: 20px; }
+.ps-delete .btn-danger:hover { background: #fff6f6; border-color: #d98f8f; }
+@media (max-width: 520px) { .ps-row { flex-wrap: wrap; } .ps-delete > div:last-child { margin-left: auto; } }
+.ps-feat > .bl-saved { margin: -14px 0 0; }

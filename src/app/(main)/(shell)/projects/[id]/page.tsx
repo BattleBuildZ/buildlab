@@ -100,18 +100,22 @@ export default async function Overview({ params, searchParams }: { params: Promi
           )}
         </div>
       )}
-      <section className="bl-panel stack" id="settings" aria-labelledby="set-h">
-        <h2 id="set-h" style={{ margin: 0 }}>Project settings</h2>
+      <section className="bl-panel ps" id="settings" aria-labelledby="set-h">
+        <h2 id="set-h" className="ps-title"><Icon name="sliders" size={30} /> Project settings</h2>
         {d && (
-          <div className="stack" aria-labelledby="det">
+          <div className="stack ps-sec" aria-labelledby="det">
             <h3 id="det">Details</h3>
             <p className="hint">{d.code} · {DEV_STATUS_LABEL[d.dev_status as DevStatus]}</p>
             <DetailsForm projectId={id} initial={{ platform: d.platform as Platform, firmware: d.firmware as Firmware, difficulty: d.difficulty as Difficulty, dev_status: d.dev_status as DevStatus, category: d.category ?? "", microcontroller: d.microcontroller ?? "", power_requirements: d.power_requirements ?? "", objective: d.objective ?? "", enabled_tabs: d.enabled_tabs as never }} />
           </div>
         )}
-        <div className="stack" aria-labelledby="ws"><h3 id="ws">Workspaces</h3><FeatureToggles projectId={id} presets={b.project.presets} features={b.project.features} /></div>
-        {ai && ai.state === "ready" && <div className="stack" aria-labelledby="aip"><h3 id="aip">Build Assistant</h3><AiProjectToggle projectId={id} enabled={ai.projectEnabled} /></div>}
-        <div className="stack" aria-labelledby="proj"><h3 id="proj">Project</h3><p className="hint">Deleting removes the project from your lists. You are asked to confirm twice.</p><div><DeleteProjectButton id={id} name={b.project.name} redirectTo="/projects" /></div></div>
+        <div className="ps-sec" aria-label="Project type and workspaces"><FeatureToggles projectId={id} presets={b.project.presets} features={b.project.features} /></div>
+        {ai && ai.state === "ready" && <div className="ps-sec" aria-labelledby="aip"><AiProjectToggle projectId={id} enabled={ai.projectEnabled} /></div>}
+        <div className="ps-sec ps-row ps-delete" aria-labelledby="proj">
+          <span className="ps-rico ps-tone-red"><Icon name="trash" size={24} /></span>
+          <div className="ps-rtext"><h3 id="proj" className="ps-rhead">Delete project</h3><p className="hint">Deleting removes the project from your lists. You are asked to confirm twice.</p></div>
+          <div><DeleteProjectButton id={id} name={b.project.name} redirectTo="/projects" /></div>
+        </div>
       </section>
     </div>
   );
