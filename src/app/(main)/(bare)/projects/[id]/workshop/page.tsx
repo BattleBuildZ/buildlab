@@ -29,5 +29,7 @@ export default async function WorkshopPage({ params, searchParams }: { params: P
     );
   }
   const wanted = sp.step && b.steps.some((s) => s.id === sp.step) ? sp.step : null;
-  return <Workshop build={b} initialId={wanted ?? resumeStep(b)?.id ?? b.steps[b.steps.length - 1]?.id ?? null} />;
+  // How many cuts the project lists, so Workshop can offer the workbench cut list. Read-only; a failure just hides the count.
+  const cuts = await supabase.from("cut_list_items").select("id", { count: "exact", head: true }).eq("project_id", id);
+  return <Workshop build={b} initialId={wanted ?? resumeStep(b)?.id ?? b.steps[b.steps.length - 1]?.id ?? null} cutItems={cuts.error ? 0 : cuts.count ?? 0} />;
 }

@@ -9,6 +9,7 @@ import Modal from "@/components/Modal";
 import { BambuButton, DownloadButton } from "@/components/project/ModelOpen";
 import { ErrorLine, Meter, useRun } from "@/components/project/ui";
 import { describeLocator, parseLocator } from "@/lib/build/guide";
+import { CutListCard, OpenAt, StepImage, StepList, jump, partHref, useNarrow } from "./WorkshopParts";
 import { fmtQty } from "@/lib/inventory";
 import { checksFraction, groupPercent, toPercent } from "@/lib/build/progress";
 import type { BuildData, StepResult, BuildStep } from "@/lib/build/types";
@@ -17,13 +18,14 @@ type Sync = "saved" | "saving" | "failed";
 const isDone = (r: StepResult | undefined) => r?.status === "done" || r?.status === "skipped";
 const typing = (t: EventTarget | null) => { const e = t as HTMLElement | null; return !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable); };
 
-export default function Workshop({ build, initialId }: { build: BuildData; initialId: string | null }) {
+export default function Workshop({ build, initialId, cutItems = 0 }: { build: BuildData; initialId: string | null; cutItems?: number }) {
   const router = useRouter();
   const steps = build.steps;
   const [currentId, setCurrentId] = useState<string | null>(initialId ?? steps[0]?.id ?? null);
   const start = useRun();
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   useEffect(() => { const h = () => setFull(!!document.fullscreenElement); document.addEventListener("fullscreenchange", h); return () => document.removeEventListener("fullscreenchange", h); }, []);
   const toggleFull = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* not allowed here; the page still works */ } };
 
@@ -71,8 +73,9 @@ export default function Workshop({ build, initialId }: { build: BuildData; initi
         <div style={{ width: 160 }}><Meter done={groupPercent(steps, build.results)} total={100} label="Build progress" /></div>
         <button type="button" className="btn btn-sm" onClick={toggleFull} aria-pressed={full}>{full ? "Leave full screen" : "Full screen"}</button>
       </header>
+      {listError && <div className="ws-warn" role="alert" style={{ margin: "8px 16px" }}>{listError} <button type="button" className="btn btn-sm" onClick={() => setListError(null)}>Dismiss</button></div>}
       {notice && <div className="ws-warn" role="status" style={{ margin: "8px 16px" }}><strong>Inventory. </strong>{notice} <button type="button" className="btn btn-sm" onClick={() => setNotice(null)}>Dismiss</button></div>}
-      <StepView key={step.id} build={build} step={step} idx={idx} total={total} steps={steps} go={go} notify={setNotice} />
+      <StepView key={step.id} build={build} step={step} idx={idx} total={total} steps={steps} go={go} notify={setNotice} listError={setListError} cutItems={cutItems} />
     </div>
   );
 }
@@ -90,7 +93,7 @@ function Counter({ text, required, target, value, onChange }: { text: string; re
   );
 }
 
-function StepView({ build, step, idx, total, steps, go, notify }: { build: BuildData; step: BuildStep; idx: number; total: number; steps: BuildStep[]; go: (id: string) => void; notify: (m: string | null) => void }) {
+function StepView({ build, step, idx, total, steps, go, notify, listError: setListError, cutItems }: { build: BuildData; step: BuildStep; idx: number; total: number; steps: BuildStep[]; go: (id: string) => void; notify: (m: string | null) => void; listError: (m: string | null) => void; cutItems: number }) {
   const router = useRouter();
   const runId = build.runId as string;
   const result = build.results[step.id];
@@ -111,6 +114,11 @@ function StepView({ build, step, idx, total, steps, go, notify }: { build: Build
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const side = useRun();
+  const narrow = useNarrow();
+  const [tab, setTab] = useState<"list" | "close">("close");
+  const [act, setAct] = useState(0);
+  const [doneActs, setDoneActs] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<{ id: string; on: boolean } | null>(null);
   const res = useMemo(() => new Map(build.resources.map((r) => [r.id, r])), [build.resources]);
   const finished = isDone(result);
   const needsReview = result?.status === "done" && result.source === "v2" && result.stepRevision < step.revision;
@@ -160,16 +168,75 @@ function StepView({ build, step, idx, total, steps, go, notify }: { build: Build
     }, (d) => { setSkipping(false); setSkipWhy(""); notify(d?.inventory ? `Not everything was available: ${d.inventory}.` : null); router.refresh(); if (d?.next) go(d.next); });
   }
 
+  // Ticking a step in the list is the same as Complete (or Reopen): the server still checks required checks and "blocked until".
+  async function tickStep(s: BuildStep, on: boolean) {
+    setListError(null);
+    if (s.id === step.id) { if (on) void finish(); else reopen.run(() => reopenStep(runId, s.id), () => router.refresh()); return; }
+    setBusy({ id: s.id, on });
+    try {
+      if (on) {
+        const r = await completeStep(runId, s.id);
+        if (!r.ok) { setListError(`${s.title}: ${r.error}`); go(s.id); return; }
+        notify(r.data?.inventory ? `Not everything was available: ${r.data.inventory}.` : null);
+      } else {
+        const r = await reopenStep(runId, s.id);
+        if (!r.ok) { setListError(`${s.title}: ${r.error}`); return; }
+      }
+      router.refresh();
+    } catch { setListError("That could not be saved. Check your connection and try again."); }
+    finally { setBusy(null); }
+  }
+
   const warnings = step.blocks.filter((b) => b.type === "warning");
   const rest = step.blocks.filter((b) => b.type !== "warning");
   const partKinds = ["part", "tool", "component", "board"];
   const partsAndTools = rest.filter((b) => b.type === "resource" && b.resourceId && partKinds.includes(res.get(b.resourceId)?.kind ?? ""));
-  const body = rest.filter((b) => !partsAndTools.includes(b));
+  const isImage = (b: BuildStep["blocks"][number]) => (b.type === "resource" || b.type === "media") && !!b.resourceId && res.get(b.resourceId)?.kind === "image";
+  const pictures = rest.filter(isImage);
+  const body = rest.filter((b) => !partsAndTools.includes(b) && !isImage(b));
+  const actions = body.filter((b) => b.type === "action");
+  const files = body.filter((b) => (b.type === "resource" || b.type === "media") && b.resourceId);
+  const curAct = actions[Math.min(act, Math.max(0, actions.length - 1))];
+  const hardwareCount = partsAndTools.reduce((n, b) => n + (b.quantity ?? 1), 0);
+  const showCut = cutItems > 0 || build.project.presets.some((x) => x === "woodworking" || x === "fabrication");
   let actionNo = 0;
+
+  const checksEl = step.checks.length > 0 ? (
+    <section className="stack wsx-checks" aria-label="Checks"><h2>Checks</h2>
+      {step.checks.map((c) => c.kind === "count" ? (
+        <Counter key={c.id} text={c.text} required={c.required} target={c.min ?? 0} value={readings[c.id] ?? ""} onChange={(v) => { read(c.id, v); void flush(); }} />
+      ) : c.kind === "reading" ? (
+        <div key={c.id} className="ws-check" style={{ cursor: "default", flexWrap: "wrap" }}>
+          <label htmlFor={`rd-${c.id}`} style={{ flex: 1, minWidth: 180 }}>{c.text}{c.required ? " *" : ""}{(c.min != null || c.max != null) && <span className="hint"> ({c.min ?? "…"} to {c.max ?? "…"} {c.unit ?? ""})</span>}</label>
+          <input id={`rd-${c.id}`} className="input" style={{ width: 140, fontSize: 20, minHeight: 52 }} inputMode="decimal" value={readings[c.id] ?? ""} onChange={(e) => read(c.id, e.target.value)} onBlur={() => void flush()} /> <span>{c.unit}</span>
+        </div>
+      ) : (
+        <label key={c.id} className="ws-check"><input type="checkbox" checked={!!checks[c.id]} onChange={(e) => tick(c.id, e.target.checked)} /> <span>{c.text}{c.required ? " *" : ""}</span></label>
+      ))}
+      <div className={`ws-sync ${sync === "failed" ? "bad" : ""}`} role="status">
+        {sync === "saved" && "Saved"}{sync === "saving" && "Saving…"}
+        {sync === "failed" && <>Not saved. Your entries are still here. <button type="button" className="btn btn-sm" onClick={() => void flush()}>Retry</button></>}
+      </div>
+    </section>
+  ) : null;
 
   return (
     <>
-      <div className="ws-body">
+      <div className="wsx" data-tab={narrow ? tab : "both"}>
+        {narrow && (
+          <div className="wsx-tabs" role="tablist" aria-label="Workshop view">
+            <button type="button" role="tab" aria-selected={tab === "list"} className="wsx-tab" onClick={() => setTab("list")}>Checklist</button>
+            <button type="button" role="tab" aria-selected={tab === "close"} className="wsx-tab" onClick={() => setTab("close")}>Close-up</button>
+          </div>
+        )}
+        <div className="wsx-left" hidden={narrow && tab !== "list"}>
+          <StepList build={build} steps={steps} currentId={step.id} go={(id) => { go(id); setTab("close"); }} onTick={(s, on) => void tickStep(s, on)} busy={busy} issueFor={(id) => build.notes[id]?.issues ?? 0}>
+            {narrow ? (
+              step.checks.length > 0 ? <p className="hint">{step.checks.filter((c) => c.required).length} required check{step.checks.filter((c) => c.required).length === 1 ? "" : "s"}. They are in the Close-up tab.</p> : null
+            ) : checksEl}
+          </StepList>
+        </div>
+        <div className="ws-body wsx-close" hidden={narrow && tab !== "close"}>
         <div className="row">
           {finished && <span className="badge badge-ok">{result?.status === "skipped" ? "Skipped" : "Done"}</span>}
           {step.optional && <span className="badge badge-type">Optional</span>}
@@ -201,28 +268,78 @@ function StepView({ build, step, idx, total, steps, go, notify }: { build: Build
         )}
         {step.instructions && <p className="ws-action prewrap">{step.instructions}</p>}
 
+        {(actions.length > 0 || pictures.length > 0 || partsAndTools.length > 0 || files.length > 0 || showCut) && (
+          <div className="wsx-jump" role="navigation" aria-label="Jump to">
+            <span className="hint">Jump to:</span>
+            {actions.length > 0 && <button type="button" className="btn btn-sm" onClick={() => jump("wsx-actions")}>Instructions</button>}
+            {pictures.length > 0 && <button type="button" className="btn btn-sm" onClick={() => jump("wsx-pictures")}>Pictures ({pictures.length})</button>}
+            {partsAndTools.map((b) => <button key={b.id} type="button" className="btn btn-sm" onClick={() => jump(`part-${b.id}`)}>{res.get(b.resourceId!)?.title}{b.quantity != null ? ` × ${b.quantity}` : ""}</button>)}
+            {files.map((b) => <button key={b.id} type="button" className="btn btn-sm" onClick={() => jump(`file-${b.id}`)}>{res.get(b.resourceId!)?.title ?? "File"}{b.locator ? ` (${describeLocator(parseLocator(b.locator))})` : ""}</button>)}
+            {showCut && <button type="button" className="btn btn-sm" onClick={() => jump("wsx-cut")}>Cut list</button>}
+          </div>
+        )}
+
+        {curAct && (
+          <section className="wsx-now" aria-label="Current action">
+            <div className="hint">Action {actions.indexOf(curAct) + 1} of {actions.length}{doneActs.has(curAct.id) ? " · ticked" : ""}</div>
+            <p className="wsx-now-text">{curAct.text}</p>
+            <div className="row">
+              <button type="button" className="btn" disabled={actions.indexOf(curAct) === 0} onClick={() => setAct(actions.indexOf(curAct) - 1)}>Previous action</button>
+              <button type="button" className="btn btn-primary" onClick={() => { setDoneActs((d) => new Set(d).add(curAct.id)); setAct(Math.min(actions.length - 1, actions.indexOf(curAct) + 1)); }}>Done, next action</button>
+              <button type="button" className="btn" disabled={actions.indexOf(curAct) >= actions.length - 1} onClick={() => setAct(actions.indexOf(curAct) + 1)}>Skip ahead</button>
+            </div>
+            <p className="hint">Action ticks help you keep your place on this screen. The step&apos;s checks and Complete are what get saved.</p>
+          </section>
+        )}
+
         {prereq.length > 0 && (
           <div className="ws-warn" role="alert">Blocked until you finish: {prereq.map((p, i) => <span key={p.id}>{i > 0 ? ", " : ""}<button type="button" className="btn btn-sm" onClick={() => go(p.id)}>{p.title}</button></span>)}</div>
         )}
         {warnings.map((w) => <div key={w.id} className="ws-warn" role="note"><strong>Warning. </strong>{w.text}</div>)}
 
-        {partsAndTools.length > 0 && (
-          <section aria-label="Parts and tools" className="stack"><h2>Parts and tools</h2>
-            {partsAndTools.map((b) => { const r = res.get(b.resourceId!)!; return <div key={b.id} className="ws-ref"><strong>{r.title}</strong><span className="badge badge-type">{r.kind}</span>{b.quantity != null && <span>× {b.quantity}</span>}{b.text && <span className="hint">{b.text}</span>}</div>; })}
+        {pictures.length > 0 && (
+          <section className="stack" aria-label="Pictures" id="wsx-pictures"><h2>Pictures</h2>
+            <div className="wsx-pics">
+              {pictures.map((b) => <StepImage key={b.id} projectId={build.project.id} r={res.get(b.resourceId!)!} locator={b.text || (b.locator ? describeLocator(parseLocator(b.locator)) : "")} />)}
+            </div>
           </section>
         )}
 
-        <section className="stack" aria-label="Instructions">
+        {partsAndTools.length > 0 && (
+          <section aria-label="Parts and tools" className="stack"><h2>Parts and tools <span className="hint">· {partsAndTools.length} item{partsAndTools.length === 1 ? "" : "s"}, {hardwareCount} piece{hardwareCount === 1 ? "" : "s"} in all</span></h2>
+            {partsAndTools.map((b) => {
+              const r = res.get(b.resourceId!)!; const link = partHref(build.project.id, r.kind);
+              const inv = (build.inventory?.links[step.id] ?? []).find((l) => l.name.trim().toLowerCase() === r.title.trim().toLowerCase());
+              return (
+                <div key={b.id} id={`part-${b.id}`} className="ws-ref wsx-part">
+                  {b.quantity != null && <span className="wsx-qty" aria-label={`Quantity ${b.quantity}`}>× {b.quantity}</span>}
+                  <strong>{r.title}</strong><span className="badge badge-type">{r.kind}</span>
+                  {inv && <span className="hint">{fmtQty(inv.onHand)} {inv.unit} on hand</span>}
+                  {b.text && <span className="hint">{b.text}</span>}
+                  {link && <Link className="btn btn-sm" href={link.href}>{link.label}</Link>}
+                  {r.url && <a className="btn btn-sm" href={r.url} target="_blank" rel="noreferrer noopener">Open</a>}
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        <section className="stack" aria-label="Instructions" id="wsx-actions">
           {body.map((b) => {
-            if (b.type === "action") { actionNo++; return <div key={b.id} className="ws-action"><strong>{actionNo}.</strong> {b.text}</div>; }
+            if (b.type === "action") {
+              actionNo++; const i = actions.indexOf(b);
+              return <div key={b.id} id={`act-${b.id}`} className="ws-action wsx-act" data-current={curAct?.id === b.id} data-ticked={doneActs.has(b.id)}><strong>{actionNo}.</strong> <button type="button" className="wsx-act-btn" onClick={() => setAct(i)} aria-label={`Show action ${actionNo} in the close-up`}>{b.text}</button></div>;
+            }
             if (b.type === "resource" || b.type === "media") {
               const r = b.resourceId ? res.get(b.resourceId) : undefined;
-              const loc = b.locator ? describeLocator(parseLocator(b.locator)) : "";
+              const lc = b.locator ? parseLocator(b.locator) : null;
+              const loc = lc ? describeLocator(lc) : "";
               return (
-                <div key={b.id} className="ws-ref">
+                <div key={b.id} id={`file-${b.id}`} className="ws-ref">
                   <strong>{r?.title ?? "Missing resource"}</strong>{r && <span className="badge badge-type">{r.kind}</span>}{loc && <span>{loc}</span>}
-                  {r?.kind === "code" && <Link className="btn btn-sm" href={`/projects/${build.project.id}/code/${r.id}?from=${step.id}${b.locator ? `&loc=${encodeURIComponent(b.locator)}` : ""}`}>Open code</Link>}
-                  {r?.url && <a className="btn btn-sm" href={r.url} target="_blank" rel="noreferrer noopener">Open</a>}
+                  {r?.kind === "code" && <Link className="btn btn-sm" href={`/projects/${build.project.id}/code/${r.id}?from=${step.id}${b.locator ? `&loc=${encodeURIComponent(b.locator)}` : ""}`}>{lc?.lines ? `Open code at ${describeLocator({ lines: lc.lines })}` : "Open code"}</Link>}
+                  {r && (r.kind === "pdf" || r.kind === "file") && lc?.page && <OpenAt projectId={build.project.id} r={r} page={lc.page} label={`Open at page ${lc.page}`} />}
+                  {r?.url && !(lc?.page && (r.kind === "pdf" || r.kind === "file")) && <a className="btn btn-sm" href={r.url} target="_blank" rel="noreferrer noopener">Open</a>}
                   {r && r.refTable === "project_assets" && r.refId && <><BambuButton projectId={build.project.id} assetId={r.refId} filename={r.title} /><DownloadButton projectId={build.project.id} assetId={r.refId} /></>}
                   {r && r.currentRevision === 0 && (r.kind === "code" || (r.kind === "file" && !r.refTable && !r.url)) && <span className="bl-flag">File missing</span>}
                   {b.text && <span className="hint" style={{ flexBasis: "100%" }}>{b.text}</span>}
@@ -245,24 +362,9 @@ function StepView({ build, step, idx, total, steps, go, notify }: { build: Build
           </section>
         )}
 
-        {step.checks.length > 0 && (
-          <section className="stack" aria-label="Checks"><h2>Checks</h2>
-            {step.checks.map((c) => c.kind === "count" ? (
-              <Counter key={c.id} text={c.text} required={c.required} target={c.min ?? 0} value={readings[c.id] ?? ""} onChange={(v) => { read(c.id, v); void flush(); }} />
-) : c.kind === "reading" ? (
-              <div key={c.id} className="ws-check" style={{ cursor: "default", flexWrap: "wrap" }}>
-                <label htmlFor={`rd-${c.id}`} style={{ flex: 1, minWidth: 180 }}>{c.text}{c.required ? " *" : ""}{(c.min != null || c.max != null) && <span className="hint"> ({c.min ?? "…"} to {c.max ?? "…"} {c.unit ?? ""})</span>}</label>
-                <input id={`rd-${c.id}`} className="input" style={{ width: 140, fontSize: 20, minHeight: 52 }} inputMode="decimal" value={readings[c.id] ?? ""} onChange={(e) => read(c.id, e.target.value)} onBlur={() => void flush()} /> <span>{c.unit}</span>
-              </div>
-            ) : (
-              <label key={c.id} className="ws-check"><input type="checkbox" checked={!!checks[c.id]} onChange={(e) => tick(c.id, e.target.checked)} /> <span>{c.text}{c.required ? " *" : ""}</span></label>
-            ))}
-            <div className={`ws-sync ${sync === "failed" ? "bad" : ""}`} role="status">
-              {sync === "saved" && "Saved"}{sync === "saving" && "Saving…"}
-              {sync === "failed" && <>Not saved. Your entries are still here. <button type="button" className="btn btn-sm" onClick={() => void flush()}>Retry</button></>}
-            </div>
-          </section>
-        )}
+        {showCut && <CutListCard projectId={build.project.id} items={cutItems} />}
+
+        {narrow && checksEl}
         {step.notes && <p className="hint prewrap">{step.notes}</p>}
         <ErrorLine error={complete.error ?? reopen.error ?? side.error} />
         {blockedBy && <button type="button" className="btn" onClick={() => go(blockedBy)}>Go to the step it is waiting for</button>}
@@ -272,6 +374,7 @@ function StepView({ build, step, idx, total, steps, go, notify }: { build: Build
           <Link className="btn btn-ghost" href={`/projects/${build.project.id}/build?step=${step.id}`}>Edit this step</Link>
         </div>
         <p className="bl-kbd">Left and right arrow keys move between steps (not while typing).</p>
+        </div>
       </div>
 
       <footer className="ws-foot">
