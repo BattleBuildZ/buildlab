@@ -517,3 +517,18 @@ body:has(.ws) .ai-fab { bottom: 96px; }
   .wsx-left { position: static; max-height: none; min-height: 0; border-right: 0; background: transparent; }
   .wsx .ws-body.wsx-close { max-width: none; }
 }
+
+/* ---- project status menu and Build sub-navigation */
+.bl-status { position: relative; display: inline-flex; }
+.bl-status-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border: 1.5px solid var(--border); background: var(--surface); padding: 6px 12px; min-height: 36px; }
+.bl-status-btn:disabled { cursor: default; }
+.bl-status-btn:focus-visible, .bl-status-item:focus-visible, .bl-subtabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bl-status-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 230px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 18px #0000001a; }
+.bl-status-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; min-height: 44px; border-radius: 8px; font: inherit; font-weight: 650; color: var(--ink); cursor: pointer; }
+.bl-status-item:hover:not(:disabled) { background: var(--accent-tint); }
+.bl-status-item:disabled { opacity: .5; cursor: default; }
+.bl-status-note { margin: 4px 8px 6px; }
+.bl-subtabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.bl-subtabs a { padding: 8px 16px; min-height: 40px; display: inline-flex; align-items: center; border-radius: 999px; font-weight: 650; color: var(--ink-soft); text-decoration: none; }
+.bl-subtabs a:hover { background: var(--accent-tint); }
+.bl-subtabs a[aria-current="page"] { background: var(--accent); color: #fff; }

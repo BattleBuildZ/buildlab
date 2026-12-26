@@ -30,8 +30,10 @@ export function featuresForPresets(presets: readonly Preset[]): Feature[] {
   return OPTIONAL_FEATURES.filter((f) => on.has(f));
 }
 
+// The project's main tabs. Wiring and Code now open from the Assistant and Testing lives inside Build, so none of the three is a tab.
+export const PRIMARY_TABS: Tab[] = ["overview", "design", "components", "build", "files"];
 export function tabsFor(features: readonly Feature[]): Tab[] {
-  return TAB_ORDER.filter((t) => (ALWAYS as readonly string[]).includes(t) || features.includes(t as Feature));
+  return TAB_ORDER.filter((t) => PRIMARY_TABS.includes(t) && ((ALWAYS as readonly string[]).includes(t) || features.includes(t as Feature)));
 }
 
 export const isFeature = (v: string): v is Feature => (OPTIONAL_FEATURES as readonly string[]).includes(v);

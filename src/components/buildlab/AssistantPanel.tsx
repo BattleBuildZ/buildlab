@@ -13,7 +13,7 @@ import ScreenPreviewView from "./workspace/ScreenPreviewView";
 import CodeView from "./workspace/CodeView";
 import HunkList from "./workspace/HunkList";
 import { diffLines } from "@/lib/build/diff";
-import { getWorkspaceOpen, setWorkspaceOpen, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
+import { getWorkspaceOpen, setWorkspaceOpen, onPrefill, takePrefill, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
 
@@ -62,7 +62,8 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   const [scopeChoice, setScopeChoice] = useState<"step" | "project" | null>(null);
   const [modeDraft, setModeDraft] = useState<Mode | null>(null);
   const [levelDraft, setLevelDraft] = useState<Level | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => takePrefill() ?? "");
+  useEffect(() => onPrefill(setText), []);
   const [histOpen, setHistOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);

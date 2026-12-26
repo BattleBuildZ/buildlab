@@ -14,7 +14,7 @@ const first = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try
 
 function refresh() {
   revalidatePath("/projects/[id]/components", "layout");
-  revalidatePath("/projects/[id]/testing", "layout");
+  revalidatePath("/projects/[id]/build/testing", "layout");
 }
 
 const num = (label: string, min = 0, max = 1_000_000) =>
@@ -259,7 +259,7 @@ export async function recordTestRun(input: unknown): Promise<ActionResult<{ id: 
   // Read the component back: the status shown must be the one the database holds.
   const { data: after } = await supabase.from("electronic_components").select("test_status").eq("id", d.component_id).maybeSingle();
   refresh();
-  if (d.version_id) { revalidatePath("/projects/[id]/testing", "layout"); }
+  if (d.version_id) { revalidatePath("/projects/[id]/build/testing", "layout"); }
   return { ok: true, data: { id: runId, status: String(after?.test_status ?? d.outcome) } };
 }
 

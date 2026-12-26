@@ -19,6 +19,14 @@ export function setWorkspaceOpen(next: boolean) {
   emit();
 }
 export const savedScroll = () => savedY;
+
+// A message another screen wants in the Assistant's box (for example an issue from Troubleshooting). It opens the Assistant and
+// waits there to be read once. Nothing is sent: the person reads it and presses Send.
+let prefill: string | null = null;
+export function askAssistant(text: string) { prefill = text; setWorkspaceOpen(true); emit(); }
+export const takePrefill = () => { const t = prefill; prefill = null; return t; };
+// Hear about a message that arrives while the Assistant is already open.
+export function onPrefill(cb: (text: string) => void) { return subscribe(() => { const t = takePrefill(); if (t) cb(t); }); }
 export function setWorkspaceSlot(el: HTMLElement | null) { if (el !== slot) { slot = el; emit(); } }
 
 export const useWorkspaceOpen = () => useSyncExternalStore(subscribe, () => open, () => false);

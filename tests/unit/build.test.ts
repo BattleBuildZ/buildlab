@@ -363,9 +363,9 @@ describe("features, presets and the local database check", () => {
   it("a simple project opens with Overview, Design, Components, Build and Files; an electronics project adds wiring, code and testing", () => {
     expect(tabsFor(featuresForPresets([]))).toEqual(["overview", "design", "components", "build", "files"]);
     expect(tabsFor(featuresForPresets(["woodworking"]))).toEqual(["overview", "design", "components", "build", "files"]);
-    expect(tabsFor(featuresForPresets(["electronics"]))).toEqual(["overview", "components", "wiring", "code", "build", "testing", "files"]);
-    expect(tabsFor(featuresForPresets(["woodworking", "electronics"]))).toEqual(["overview", "design", "components", "wiring", "code", "build", "testing", "files"]);
-    expect(tabsFor(featuresForPresets(["programming"]))).toEqual(["overview", "code", "build", "testing", "files"]);
+    expect(tabsFor(featuresForPresets(["electronics"]))).toEqual(["overview", "components", "build", "files"]);
+    expect(tabsFor(featuresForPresets(["woodworking", "electronics"]))).toEqual(["overview", "design", "components", "build", "files"]);
+    expect(tabsFor(featuresForPresets(["programming"]))).toEqual(["overview", "build", "files"]);
   });
   it("the mock AI provider is only usable against a local database", () => {
     expect(isLocalDatabase({ NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" })).toBe(true);

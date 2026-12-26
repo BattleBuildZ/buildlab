@@ -1,0 +1,50 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { ErrorLine, useRun } from "@/components/project/ui";
+import { setProjectStage } from "@/lib/actions/project-stage";
+import { ACTION_LABEL, STAGE_LABEL, actionsFor, needsSlot, stageOf, type StageAction } from "@/lib/projects";
+import { Icon } from "./icons";
+
+// The project's status as a menu: Start, Move to Backlog, Mark completed or Reopen live here instead of a row of buttons.
+// `full` greys out the actions that need a free slot (all three are taken); the server still decides, so a stale page can never take a fourth slot.
+export default function StatusMenu({ projectId, status, full }: { projectId: string; status: string; full: boolean }) {
+  const router = useRouter();
+  const stage = stageOf(status);
+  const actions = actionsFor(status);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const { pending, error, run } = useRun();
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); box.current?.querySelector<HTMLButtonElement>(".bl-status-btn")?.focus(); } };
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  if (!stage) return null;
+  const choose = (a: StageAction) => run(() => setProjectStage({ projectId, action: a }), () => { setOpen(false); router.refresh(); });
+  const anyBlocked = actions.some((a) => needsSlot(a)) && full;
+  return (
+    <div className="bl-status" ref={box}>
+      <button type="button" className={`badge bl-stage bl-stage-${stage} bl-status-btn`} aria-haspopup="menu" aria-expanded={open} aria-label={`Project status: ${STAGE_LABEL[stage]}. Change status`} disabled={actions.length === 0} onClick={() => setOpen((o) => !o)}>
+        {STAGE_LABEL[stage]}{actions.length > 0 && <Icon name="chevron" size={14} />}
+      </button>
+      {open && (
+        <div className="bl-status-menu" role="menu" aria-label="Change project status">
+          {actions.map((a) => {
+            const blocked = needsSlot(a) && full;
+            return (
+              <button key={a} type="button" role="menuitem" className="bl-status-item" disabled={pending || blocked} onClick={() => choose(a)}>
+                {a === "start" && <Icon name="play" size={16} />}{a === "complete" && <Icon name="check" size={16} />}{pending ? "Saving…" : ACTION_LABEL[a]}
+              </button>
+            );
+          })}
+          {anyBlocked && <p className="hint bl-status-note">All 3 active slots are taken. Complete a project or move one to Backlog to free a slot.</p>}
+          <ErrorLine error={error} />
+        </div>
+      )}
+    </div>
+  );
+}

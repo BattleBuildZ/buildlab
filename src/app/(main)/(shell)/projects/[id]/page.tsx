@@ -66,8 +66,15 @@ export default async function Overview({ params, searchParams }: { params: Promi
         <div className="bl-stat"><b>{tiles.filter((t) => t.id !== "none").length}</b><span>Groups</span><small>{tiles.filter((t) => t.state === "done").length} finished</small></div>
         <Link className="bl-stat" href={`/projects/${id}/files`}><b>{fileCount ?? 0}</b><span>Files attached</span><small>Open the Files tab</small></Link>
         <a className="bl-stat" href="#settings"><b>{wsNames.length}</b><span>Workspaces attached</span><small>{wsNames.length ? wsNames.join(", ") : "Overview, Build and Files only"}</small></a>
-        <Link className="bl-stat" href={`/projects/${id}/build`}><b>{issues}</b><span>Issues reported</span><small>{issues ? "See them in Build" : "None so far"}</small></Link>
+        <Link className="bl-stat" href={`/projects/${id}/build/troubleshooting`}><b>{issues}</b><span>Issues reported</span><small>{issues ? "See them in Troubleshooting" : "None so far"}</small></Link>
       </section>
+      {(b.project.features.includes("wiring") || b.project.features.includes("code") || b.project.features.includes("testing")) && (
+        <nav className="row" aria-label="Project tools">
+          {b.project.features.includes("wiring") && <Link className="btn" href={`/projects/${id}/wiring`}><Icon name="chip" size={18} /> Wiring</Link>}
+          {b.project.features.includes("code") && <Link className="btn" href={`/projects/${id}/code`}><Icon name="code" size={18} /> Code</Link>}
+          {b.project.features.includes("testing") && <Link className="btn" href={`/projects/${id}/build/testing`}><Icon name="flask" size={18} /> Testing</Link>}
+        </nav>
+      )}
       {!boardsHere.missing && boardsAll && !boardsAll.missing && (
         <ProjectBoards projectId={id} linked={boardsHere.boards} others={boardsAll.boards.filter((x) => !x.archived && !boardsHere.boards.some((l) => l.id === x.id)).map((x) => ({ id: x.id, name: x.name }))} />
       )}
