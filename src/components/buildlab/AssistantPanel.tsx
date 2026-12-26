@@ -12,8 +12,10 @@ import Workspace from "./workspace/Workspace";
 import ScreenPreviewView from "./workspace/ScreenPreviewView";
 import CodeView from "./workspace/CodeView";
 import HunkList from "./workspace/HunkList";
+import ModeLauncher from "./workspace/ModeLauncher";
+import { assistantHref, backHref, isWorkMode, type WorkMode } from "@/lib/ai/assistant-route";
 import { diffLines } from "@/lib/build/diff";
-import { getWorkspaceOpen, setWorkspaceOpen, onPrefill, takePrefill, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
+import { onPrefill, takePrefill, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
 
@@ -48,11 +50,14 @@ export default function AssistantPanel() {
   const stepId = stepParam && UUID.test(stepParam) ? stepParam : null;
   // Moving to another project starts the panel afresh, so a conversation can never be shown against the wrong project.
   const open = useWorkspaceOpen();
-  const setOpen = (f: (o: boolean) => boolean) => setWorkspaceOpen(f(getWorkspaceOpen()));
-  return <Panel key={projectId ?? "none"} projectId={projectId} stepId={stepId} open={open} setOpen={setOpen} />;
+  const onAssistantPage = /\/projects\/[0-9a-f-]{36}\/assistant(\/|$)/i.test(path);
+  const here = `${path}${sp.toString() ? `?${sp.toString()}` : ""}`;
+  const back = projectId ? backHref(projectId, sp.get("from")) : "/";
+  const modeParam = sp.get("mode");
+  return <Panel key={projectId ?? "none"} projectId={projectId} stepId={stepId} open={open} onPage={onAssistantPage} currentUrl={here} back={back} initialMode={isWorkMode(modeParam) ? modeParam : null} />;
 }
 
-function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null; stepId: string | null; open: boolean; setOpen: (f: (o: boolean) => boolean) => void }) {
+function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode }: { projectId: string | null; stepId: string | null; open: boolean; onPage: boolean; currentUrl: string; back: string; initialMode: WorkMode | null }) {
   const router = useRouter();
 
   const [status, setStatus] = useState<PanelStatus | null>(null);
@@ -142,6 +147,17 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
   const convMode = mode;
 
   const slot = useWorkspaceSlot();
+  const pid = projectId ?? "";
+  const launcher = (title: string, what: string, path: string, label: string) => <ModeLauncher title={title} what={what} href={`/projects/${pid}${path}`} label={label} />;
+  const workViews = !projectId ? [] : [
+    { id: "wiring", label: "Wiring", icon: <Icon name="chip" size={18} />, node: launcher("Wiring", "Boards, GPIO pins and connections for this project.", "/wiring", "Open Wiring") },
+    { id: "code", label: "Code", icon: <Icon name="code" size={18} />, node: <CodeView projectId={projectId} tick={tick} draft={shownDraft} /> },
+    { id: "preview", label: "Screen preview", icon: <Icon name="monitor" size={18} />, node: <ScreenPreviewView p={screen} /> },
+    { id: "design", label: "3D Design", icon: <Icon name="ruler" size={18} />, node: launcher("3D Design", "3D models, drawings, dimensions and the cut list.", "/design", "Open Design") },
+    { id: "components", label: "Components", icon: <Icon name="parts" size={18} />, node: launcher("Components", "Parts, hardware and materials with quantities and inventory.", "/components", "Open Components") },
+    { id: "build", label: "Build Instructions", icon: <Icon name="list" size={18} />, node: launcher("Build Instructions", "The step-by-step build instructions.", "/build", "Open Build") },
+    { id: "testing", label: "Testing", icon: <Icon name="flask" size={18} />, node: launcher("Testing", "Tests, results and issues for this build.", "/build/testing", "Open Testing") },
+  ];
   const inWorkspace = open && !!slot;
   const notices = (
     <>
@@ -208,7 +224,6 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
       )}
     </>
   ) : null;
-  const usage = ready ? <span className="hint" data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span> : null;
   const usageInline = ready ? <span data-testid="ai-usage">{money(ready.spentMicros)} of {money(ready.limitCents * 10_000)} this month (estimate)</span> : null;
   const messages = projectId && ready ? (
     <>
@@ -263,20 +278,10 @@ function Panel({ projectId, stepId, open, setOpen }: { projectId: string | null;
 
   return (
     <>
-      {!open && <button type="button" className="ai-fab" aria-expanded={false} aria-controls="ai-panel" onClick={() => setOpen(() => true)}>Assistant</button>}
-      {open && !inWorkspace && (
-        <aside id="ai-panel" className="ai-panel" role="complementary" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape") setOpen(() => false); }}>
-          <div className="ai-head">
-            <strong>Build Assistant</strong>
-            <button type="button" className="btn btn-sm" aria-expanded={true} aria-controls="ai-panel" onClick={() => setOpen(() => false)}>Close assistant</button>
-            {usage}
-          </div>
-          {notices}{controls}{messages}{compose}
-        </aside>
-      )}
+      {!onPage && projectId && <button type="button" className="ai-fab" onClick={() => router.push(assistantHref(projectId, { from: currentUrl, step: stepId }))}>Assistant</button>}
       {inWorkspace && createPortal(
-        <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) setOpen(() => false); }}>
-          <Workspace onClose={() => setOpen(() => false)} nudge={nudge} views={[{ id: "preview", label: "Preview", icon: <Icon name="monitor" size={18} />, node: <ScreenPreviewView p={screen} /> }, ...(projectId ? [{ id: "code", label: "Code", icon: <Icon name="code" size={18} />, node: <CodeView projectId={projectId} tick={tick} draft={shownDraft} /> }] : [])]}
+        <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) router.push(back); }}>
+          <Workspace onClose={() => router.push(back)} modeSelect initialView={initialMode ?? "code"} nudge={nudge} views={workViews}
             leftActions={projectId && ready ? <button type="button" className="aw-ico" aria-label="Conversations and options" title="Conversations and options" aria-expanded={histOpen} onClick={() => setHistOpen((o) => !o)}><Icon name="history" size={20} /></button> : null}
             leftOverlay={histOpen && controls ? <div className="aw-pop" role="region" aria-label="Conversations and options" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHistOpen(false); } }}>{controls}</div> : null}
             left={

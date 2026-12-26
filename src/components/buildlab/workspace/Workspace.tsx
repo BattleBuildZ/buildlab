@@ -10,16 +10,16 @@ const MIN = 0.2, MAX = 0.8;
 const clamp = (n: number) => Math.min(MAX, Math.max(MIN, n));
 
 function loadSplit(): number {
-  try { const v = Number(window.localStorage.getItem(KEY)); return Number.isFinite(v) && v >= MIN && v <= MAX ? v : 0.5; } catch { return 0.5; }
+  try { const v = Number(window.localStorage.getItem(KEY)); return Number.isFinite(v) && v >= MIN && v <= MAX ? v : 0.4; } catch { return 0.4; }
 }
 
 // The split screen: the conversation on the left, the working area on the right, a draggable divider between them.
 // Either side can fill the whole area, and both scroll on their own. On a phone it becomes two tabs.
-export default function Workspace({ left, leftActions, leftOverlay, views, nudge, onClose }: { nudge?: { id: string; key: string } | null; left: React.ReactNode; leftActions?: React.ReactNode; leftOverlay?: React.ReactNode; views: WorkspaceView[]; onClose: () => void }) {
+export default function Workspace({ left, leftActions, leftOverlay, views, nudge, onClose, modeSelect, initialView }: { modeSelect?: boolean; initialView?: string | null; nudge?: { id: string; key: string } | null; left: React.ReactNode; leftActions?: React.ReactNode; leftOverlay?: React.ReactNode; views: WorkspaceView[]; onClose: () => void }) {
   const [frac, setFrac] = useState(loadSplit);
   const [focus, setFocus] = useState<Focus>("both");
   const [tab, setTab] = useState<"chat" | "work">("chat");
-  const [viewId, setViewId] = useState<string | null>(null);
+  const [viewId, setViewId] = useState<string | null>(initialView ?? null);
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   // A new draft from the assistant brings its own view to the front, once. After that the person is free to pick another.
@@ -79,7 +79,13 @@ export default function Workspace({ left, leftActions, leftOverlay, views, nudge
         ><span aria-hidden="true" className="aw-grip" /></div>
         <section id="aw-right" className="aw-pane aw-right" aria-label="Workspace" hidden={focus === "left"}>
           <div className="aw-pane-bar">
-            {views.length > 0 ? (
+            {views.length > 0 && modeSelect ? (
+              <label className="aw-mode"><span className="aw-sr">Workspace mode</span>
+                <select className="input" aria-label="Workspace mode" value={view?.id ?? ""} onChange={(e) => setViewId(e.target.value)}>
+                  {views.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                </select>
+              </label>
+            ) : views.length > 0 ? (
               <div className="aw-views" role="tablist" aria-label="Views">
                 {views.map((v) => <button key={v.id} type="button" role="tab" aria-selected={view?.id === v.id} onClick={() => setViewId(v.id)}>{v.icon}{v.label}</button>)}
               </div>

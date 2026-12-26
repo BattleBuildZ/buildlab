@@ -120,6 +120,8 @@ function StepView({ build, step, idx, total, steps, go, notify, listError: setLi
   const [doneActs, setDoneActs] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<{ id: string; on: boolean } | null>(null);
   const res = useMemo(() => new Map(build.resources.map((r) => [r.id, r])), [build.resources]);
+  // Show the tick the moment it is saved; drop it once the refreshed data agrees.
+  const liveBusy = busy && isDone(build.results[busy.id]) !== busy.on ? busy : null;
   const finished = isDone(result);
   const needsReview = result?.status === "done" && result.source === "v2" && result.stepRevision < step.revision;
   const prereq = step.requires.map((id) => steps.find((s) => s.id === id)).filter((s): s is BuildStep => !!s && !isDone(build.results[s.id]));
@@ -176,15 +178,14 @@ function StepView({ build, step, idx, total, steps, go, notify, listError: setLi
     try {
       if (on) {
         const r = await completeStep(runId, s.id);
-        if (!r.ok) { setListError(`${s.title}: ${r.error}`); go(s.id); return; }
+        if (!r.ok) { setListError(`${s.title}: ${r.error}`); setBusy(null); go(s.id); return; }
         notify(r.data?.inventory ? `Not everything was available: ${r.data.inventory}.` : null);
       } else {
         const r = await reopenStep(runId, s.id);
-        if (!r.ok) { setListError(`${s.title}: ${r.error}`); return; }
+        if (!r.ok) { setListError(`${s.title}: ${r.error}`); setBusy(null); return; }
       }
       router.refresh();
-    } catch { setListError("That could not be saved. Check your connection and try again."); }
-    finally { setBusy(null); }
+    } catch { setListError("That could not be saved. Check your connection and try again."); setBusy(null); }
   }
 
   const warnings = step.blocks.filter((b) => b.type === "warning");
@@ -230,7 +231,7 @@ function StepView({ build, step, idx, total, steps, go, notify, listError: setLi
           </div>
         )}
         <div className="wsx-left" hidden={narrow && tab !== "list"}>
-          <StepList build={build} steps={steps} currentId={step.id} go={(id) => { go(id); setTab("close"); }} onTick={(s, on) => void tickStep(s, on)} busy={busy} issueFor={(id) => build.notes[id]?.issues ?? 0}>
+          <StepList build={build} steps={steps} currentId={step.id} go={(id) => { go(id); setTab("close"); }} onTick={(s, on) => void tickStep(s, on)} busy={liveBusy} issueFor={(id) => build.notes[id]?.issues ?? 0}>
             {narrow ? (
               step.checks.length > 0 ? <p className="hint">{step.checks.filter((c) => c.required).length} required check{step.checks.filter((c) => c.required).length === 1 ? "" : "s"}. They are in the Close-up tab.</p> : null
             ) : checksEl}

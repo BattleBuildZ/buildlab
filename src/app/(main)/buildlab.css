@@ -532,3 +532,14 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .bl-subtabs a { padding: 8px 16px; min-height: 40px; display: inline-flex; align-items: center; border-radius: 999px; font-weight: 650; color: var(--ink-soft); text-decoration: none; }
 .bl-subtabs a:hover { background: var(--accent-tint); }
 .bl-subtabs a[aria-current="page"] { background: var(--accent); color: #fff; }
+
+/* ---- full-screen Assistant page */
+.aw-shell { display: flex; flex-direction: column; height: 100dvh; background: var(--ground); }
+.aw-shell-bar { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 14px; min-height: 52px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.aw-shell-bar .btn { gap: 6px; white-space: nowrap; }
+.aw-shell-bar .btn .bl-ico { transform: rotate(90deg); }
+.aw-shell-name { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-slot.aw-full { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.aw-slot.aw-full > #ai-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.aw-slot.aw-full .aw { height: auto; flex: 1; min-height: 0; border: 0; border-radius: 0; }
+.aw-mode select { min-height: 40px; min-width: 200px; font-weight: 650; }

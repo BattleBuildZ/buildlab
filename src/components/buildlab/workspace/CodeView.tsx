@@ -53,7 +53,7 @@ export default function CodeView({ projectId, tick, draft }: { projectId: string
     return (
       <div className="aw-empty" data-testid="code-empty">
         <h2>No code files yet</h2>
-        <p>Add your sketch as a code file in this project (Code or Files tab) and it will show up here. The assistant can then suggest changes to it.</p>
+        <p>Add your sketch as a code file in this project (the Files tab, or Code on the Overview page) and it will show up here. The assistant can then suggest changes to it.</p>
       </div>
     );
   }

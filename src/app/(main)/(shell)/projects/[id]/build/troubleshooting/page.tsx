@@ -34,7 +34,7 @@ export default async function Troubleshooting({ params }: { params: Promise<{ id
                   <div className="prewrap">{n.body}</div>
                   <div className="hint">{new Date(n.created_at).toLocaleDateString()}</div>
                 </div>
-                {ai && <AskAboutIssue step={title.get(n.step_id) ?? ""} issue={n.body} />}
+                {ai && <AskAboutIssue projectId={id} step={title.get(n.step_id) ?? ""} issue={n.body} />}
               </li>
             ))}
           </ul>

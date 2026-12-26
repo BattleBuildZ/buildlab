@@ -36,7 +36,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
       </div>
       <div className="bl-tabrow">
         <ProjectTabs projectId={id} tabs={tabsFor(b.project.features)} />
-        {aiFlag() && <AskAssistant />}
+        {aiFlag() && <AskAssistant projectId={id} />}
       </div>
       {isLocked(b.project.status) && (
         <section className="bl-lock" aria-label="Backlog project">
