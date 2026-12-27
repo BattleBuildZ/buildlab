@@ -543,3 +543,7 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 .aw-slot.aw-full > #ai-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .aw-slot.aw-full .aw { height: auto; flex: 1; min-height: 0; border: 0; border-radius: 0; }
 .aw-mode select { min-height: 40px; min-width: 200px; font-weight: 650; }
+
+/* ---- Home: active builds */
+.ab-head { display: flex; align-items: center; gap: 10px; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+.ab-tile .card-actions { margin-top: 4px; }

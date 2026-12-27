@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LOCKED_MESSAGE } from "@/lib/projects";
+import { isLockedMessage } from "@/lib/projects";
 import { addNote, completeStep, moveCursor, reopenStep, reportIssue, saveProgress, startBuildRun } from "@/lib/actions/build";
 import Modal from "@/components/Modal";
 import { BambuButton, DownloadButton } from "@/components/project/ModelOpen";
@@ -158,7 +158,7 @@ function StepView({ build, step, idx, total, steps, go, notify, listError: setLi
   async function finish(skipReason?: string) {
     setBlockedBy(null);
     complete.setError(null);
-    if (!skipReason && !(await flush())) { complete.setError(saveError.current === LOCKED_MESSAGE ? LOCKED_MESSAGE : "Your latest ticks and readings could not be saved. Tap Retry next to “Not saved”, then try again."); return; }
+    if (!skipReason && !(await flush())) { complete.setError(isLockedMessage(saveError.current) ? saveError.current : "Your latest ticks and readings could not be saved. Tap Retry next to “Not saved”, then try again."); return; }
     if (!skipReason) {
       const short = step.checks.find((c) => c.kind === "count" && c.required && Math.floor(Number(latest.current.readings[c.id] ?? "0") || 0) < (c.min ?? 0));
       if (short) { complete.setError(`Not finished yet: ${short.text} is ${Math.floor(Number(latest.current.readings[short.id] ?? "0") || 0)} of ${short.min}.`); return; }

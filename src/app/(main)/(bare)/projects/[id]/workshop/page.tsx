@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import StageButtons from "@/components/buildlab/StageButton";
-import { LOCKED_MESSAGE, MAX_ACTIVE, isLocked } from "@/lib/projects";
+import { MAX_ACTIVE, STAGE_LABEL, isLocked, lockedMessage, stageOf } from "@/lib/projects";
 import SetupNotice from "@/components/buildlab/SetupNotice";
 import Workshop from "@/components/buildlab/Workshop";
 import { UUID, isSetup, loadBuild, resumeStep } from "@/lib/server/build-data";
@@ -23,7 +23,7 @@ export default async function WorkshopPage({ params, searchParams }: { params: P
     return (
       <div className="stack" style={{ maxWidth: 560, margin: "40px auto", padding: "0 16px" }}>
         <h1>{b.project.name}</h1>
-        <section className="bl-lock" aria-label="Backlog project"><p><b>Backlog.</b> {LOCKED_MESSAGE}</p><StageButtons projectId={id} status={b.project.status} full={(count ?? 0) >= MAX_ACTIVE} /></section>
+        <section className="bl-lock" aria-label={`${STAGE_LABEL[stageOf(b.project.status) ?? "backlog"]} project`}><p><b>{STAGE_LABEL[stageOf(b.project.status) ?? "backlog"]}.</b> {lockedMessage(b.project.status)}</p><StageButtons projectId={id} status={b.project.status} full={(count ?? 0) >= MAX_ACTIVE} /></section>
         <p><Link href={`/projects/${id}`}>Back to the project</Link></p>
       </div>
     );

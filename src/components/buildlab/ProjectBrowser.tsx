@@ -9,7 +9,7 @@ import type { ProjectRow } from "@/lib/server/build-data";
 import { Icon, projectLook } from "./icons";
 import StageButtons from "./StageButton";
 
-// Projects in three groups: In Progress (at most three), Backlog and Completed, with search and filters.
+// Projects in three groups: In Progress (at most three), Planning and Completed, with search and filters.
 export default function ProjectBrowser({ projects, workshop }: { projects: ProjectRow[]; workshop?: boolean }) {
   const [q, setQ] = useState("");
   const [stage, setStage] = useState<Stage | "all">("all");
@@ -48,7 +48,7 @@ export default function ProjectBrowser({ projects, workshop }: { projects: Proje
           <section key={s} className="stack" aria-labelledby={`pf-h-${s}`}>
             <h2 id={`pf-h-${s}`}>{STAGE_LABEL[s]} <span className={`bl-count${s === "active" && full ? " bl-count-full" : ""}`}>{s === "active" ? `${slots} of ${MAX_ACTIVE} active` : rows.length}</span></h2>
             {rows.length === 0
-              ? <p className="empty-inline">{filtering ? `No ${STAGE_LABEL[s].toLowerCase()} projects match.` : s === "active" ? "Nothing active. Start a Backlog project to begin building." : s === "backlog" ? "Backlog is empty. New projects start here." : "Nothing completed yet."}</p>
+              ? <p className="empty-inline">{filtering ? `No ${STAGE_LABEL[s].toLowerCase()} projects match.` : s === "active" ? "Nothing active. Start a Planning project to begin building." : s === "backlog" ? "Nothing in Planning. New projects start here." : "Nothing completed yet."}</p>
               : <div className="bl-tiles">{rows.map((p) => <Tile key={p.id} p={p} full={full} workshop={workshop} />)}</div>}
           </section>
         );

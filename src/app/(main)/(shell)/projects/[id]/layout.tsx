@@ -8,7 +8,7 @@ import StatusMenu from "@/components/buildlab/StatusMenu";
 import AskAssistant from "@/components/buildlab/workspace/AskAssistant";
 import ProjectBody from "@/components/buildlab/workspace/ProjectBody";
 import { aiFlag } from "@/lib/ai/providers";
-import { LOCKED_MESSAGE, MAX_ACTIVE, isLocked } from "@/lib/projects";
+import { MAX_ACTIVE, isLocked, lockedMessage, stageOf, STAGE_LABEL } from "@/lib/projects";
 import { UUID, isSetup, loadBuild, progressOf } from "@/lib/server/build-data";
 import { tabsFor } from "@/lib/build/features";
 import { createClient } from "@/lib/supabase/server";
@@ -39,8 +39,8 @@ export default async function ProjectLayout({ children, params }: { children: Re
         {aiFlag() && <AskAssistant projectId={id} />}
       </div>
       {isLocked(b.project.status) && (
-        <section className="bl-lock" aria-label="Backlog project">
-          <p><b>Backlog.</b> {LOCKED_MESSAGE} Use the status menu next to the project name to start it.</p>
+        <section className="bl-lock" aria-label={`${STAGE_LABEL[stageOf(b.project.status) ?? "backlog"]} project`}>
+          <p><b>{STAGE_LABEL[stageOf(b.project.status) ?? "backlog"]}.</b> {lockedMessage(b.project.status)} Use the status menu next to the project name to {b.project.status === "completed" ? "reopen" : "start"} it.</p>
         </section>
       )}
       <ProjectBody>{children}</ProjectBody>

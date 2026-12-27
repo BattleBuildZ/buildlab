@@ -1,7 +1,8 @@
 import Link from "next/link";
 import SetupNotice from "@/components/buildlab/SetupNotice";
-import ProjectBrowser from "@/components/buildlab/ProjectBrowser";
+import { ActiveBuilds, PlanningPreview } from "@/components/buildlab/ActiveBuilds";
 import { Icon } from "@/components/buildlab/icons";
+import { aiFlag } from "@/lib/ai/providers";
 import { listProjects } from "@/lib/server/build-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,7 +16,8 @@ export default async function Home() {
   const rows = (blocked.data ?? []) as unknown as { project_id: string; step_id: string; blocked_reason: string | null; build_steps: { title: string } | null; projects: { name: string } | null }[];
   return (
     <div className="stack">
-      <div className="bl-head"><div><h1>Home</h1><p className="hint">Pick up where you left off. Up to three projects can be active at a time.</p></div><Link className="btn btn-primary" href="/projects"><Icon name="plus" size={18} />New project</Link></div>
+      <div className="bl-head"><div><h1>Home</h1><p className="hint">Finish what you started. Up to three projects can be active at a time.</p></div><Link className="btn btn-primary" href="/projects"><Icon name="plus" size={18} />New project</Link></div>
+      <ActiveBuilds projects={projects} assistant={aiFlag()} />
       {rows.length > 0 && (
         <section className="stack" aria-labelledby="blk">
           <h2 id="blk">Blocked</h2>
@@ -24,7 +26,8 @@ export default async function Home() {
           </ul>
         </section>
       )}
-      <ProjectBrowser projects={projects} workshop />
+      <PlanningPreview projects={projects} activeCount={projects.filter((p) => p.status === "in_progress").length} />
+      <p><Link href="/projects">Search all projects, including Completed</Link></p>
     </div>
   );
 }

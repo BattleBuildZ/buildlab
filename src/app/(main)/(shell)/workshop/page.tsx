@@ -21,7 +21,7 @@ export default async function WorkshopList() {
               <Meter done={p.done} total={p.steps} label={`${p.name} progress`} />
               <span className="hint">{p.done === p.steps ? "All steps done" : `${p.done} of ${p.steps} done · next: ${p.next}`}</span>
               {p.status === "planning"
-                ? <><span className="hint">Backlog: start the project to use Workshop Mode.</span><Link className="btn" href={`/projects/${p.id}`}>Open project</Link></>
+                ? <><span className="hint">Planning: start the project to use Workshop Mode.</span><Link className="btn" href={`/projects/${p.id}`}>Open project</Link></>
                 : <Link className="btn btn-primary" href={`/projects/${p.id}/workshop`}>{p.done === 0 ? "Start" : p.done === p.steps ? "Review" : "Resume"}</Link>}
             </div>
           ))}

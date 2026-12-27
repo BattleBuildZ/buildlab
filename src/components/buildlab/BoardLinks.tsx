@@ -40,10 +40,10 @@ export default function BoardLinks({ boardId, linked, others, activeCount }: { b
       <form className="stack" onSubmit={(e) => { e.preventDefault(); run(() => createProjectFromBoard(boardId, { name: np, stage: full ? "backlog" : stage }), (d) => { if (d) router.push(`/projects/${d.id}`); }); }}>
         <div className="field"><label htmlFor="bl-np">Create a project from this board</label><input id="bl-np" className="input" value={np} maxLength={120} onChange={(e) => setNp(e.target.value)} placeholder="New project name" autoComplete="off" /></div>
         <div className="chips">
-          <label className="inline-check"><input type="radio" name="bl-stage" checked={stage === "backlog" || full} onChange={() => setStage("backlog")} /> Backlog (locked)</label>
+          <label className="inline-check"><input type="radio" name="bl-stage" checked={stage === "backlog" || full} onChange={() => setStage("backlog")} /> Planning (locked)</label>
           <label className="inline-check"><input type="radio" name="bl-stage" checked={stage === "active" && !full} disabled={full} onChange={() => setStage("active")} /> Active</label>
         </div>
-        {full && <p className="hint">All {MAX_ACTIVE} active slots are taken, so the project is created in Backlog.</p>}
+        {full && <p className="hint">All {MAX_ACTIVE} active slots are taken, so the project is created in Planning.</p>}
         <p className="hint">The project links to this board. Nothing on the board is copied.</p>
         <div className="row"><button className="btn btn-primary" disabled={pending || !np.trim()}>{pending ? "Creating…" : "Create project"}</button></div>
       </form>

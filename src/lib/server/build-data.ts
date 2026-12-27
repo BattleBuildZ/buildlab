@@ -110,7 +110,7 @@ export function progressOf(b: BuildData) {
 }
 
 // ---------------------------------------------------------------- the lists on Home and Projects
-export type ProjectRow = { id: string; name: string; status: string; updatedAt: string; steps: number; done: number; presets: Preset[]; next: string | null };
+export type ProjectRow = { id: string; name: string; status: string; updatedAt: string; steps: number; done: number; presets: Preset[]; next: string | null; after: string | null };
 export async function listProjects(supabase: Supa): Promise<ProjectRow[] | Missing> {
   const { data: ps, error } = await supabase.from("projects").select("id,name,status,updated_at").is("deleted_at", null).order("updated_at", { ascending: false });
   if (error) throw new Error(error.message);
@@ -128,7 +128,7 @@ export async function listProjects(supabase: Supa): Promise<ProjectRow[] | Missi
     const steps = (st.data ?? []).filter((s) => s.project_id === p.id);
     const d = doneSteps.get(p.id) ?? new Set<string>();
     const isDone = (s: { id: string; completed_at: string | null }) => !!s.completed_at || d.has(s.id);
-    return { id: p.id, name: p.name, status: p.status, updatedAt: p.updated_at, steps: steps.length, done: steps.filter(isDone).length, presets: ((se.data ?? []).find((x) => x.project_id === p.id)?.presets ?? []) as Preset[], next: steps.find((s) => !isDone(s))?.title ?? null };
+    return { id: p.id, name: p.name, status: p.status, updatedAt: p.updated_at, steps: steps.length, done: steps.filter(isDone).length, presets: ((se.data ?? []).find((x) => x.project_id === p.id)?.presets ?? []) as Preset[], next: steps.filter((s) => !isDone(s))[0]?.title ?? null, after: steps.filter((s) => !isDone(s))[1]?.title ?? null };
   });
 }
 

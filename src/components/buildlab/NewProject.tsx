@@ -35,10 +35,10 @@ export default function NewProject({ activeNames }: { activeNames: string[] }) {
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="label">Create it as</legend>
         <div className="chips">
-          <label className="inline-check"><input type="radio" name="stage" checked={stage === "backlog" || full} onChange={() => setStage("backlog")} /> Backlog (locked: plan it now, start building later)</label>
+          <label className="inline-check"><input type="radio" name="stage" checked={stage === "backlog" || full} onChange={() => setStage("backlog")} /> Planning (locked: plan it now, start building later)</label>
           <label className="inline-check"><input type="radio" name="stage" checked={stage === "active" && !full} disabled={full} onChange={() => setStage("active")} /> Active (starts now, uses 1 of {MAX_ACTIVE} slots)</label>
         </div>
-        <p className="hint">{full ? `All ${MAX_ACTIVE} active slots are taken (${activeNames.join(", ")}), so this one is created in Backlog. Complete or move a project to Backlog to free a slot.` : `${activeNames.length} of ${MAX_ACTIVE} slots are used. Once all ${MAX_ACTIVE} are taken, no other project can be started.`}</p>
+        <p className="hint">{full ? `All ${MAX_ACTIVE} active slots are taken (${activeNames.join(", ")}), so this one is created in Planning. Mark a project completed to free a slot.` : `${activeNames.length} of ${MAX_ACTIVE} slots are used. Once all ${MAX_ACTIVE} are taken, no other project can be started.`}</p>
       </fieldset>
       <div>
         <button type="button" className="btn btn-ghost btn-sm" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Hide options" : "Options: project type, template or import"}</button>

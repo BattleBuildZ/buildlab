@@ -56,7 +56,7 @@ export default async function Overview({ params, searchParams }: { params: Promi
         {total === 0
           ? <Link className="btn btn-primary bl-cta" href={`/projects/${id}/build?new=1`}>Add first step</Link>
           : b.project.status === "planning"
-            ? <Link className="btn bl-cta" href={`/projects/${id}/build`}>Plan the steps (Backlog)</Link>
+            ? <Link className="btn bl-cta" href={`/projects/${id}/build`}>Plan the steps (Planning)</Link>
           : finished
             ? <Link className="btn bl-cta" href={`/projects/${id}/build`}>All steps done. Review the build</Link>
             : <Link className="btn btn-primary bl-cta" href={`/projects/${id}/workshop`}><Icon name="play" size={18} />Resume “{next!.title}” in Workshop Mode</Link>}
@@ -120,8 +120,8 @@ export default async function Overview({ params, searchParams }: { params: Promi
         {ai && ai.state === "ready" && <div className="ps-sec" aria-labelledby="aip"><AiProjectToggle projectId={id} enabled={ai.projectEnabled} /></div>}
         <div className="ps-sec ps-row ps-delete" aria-labelledby="proj">
           <span className="ps-rico ps-tone-red"><Icon name="trash" size={24} /></span>
-          <div className="ps-rtext"><h3 id="proj" className="ps-rhead">Delete project</h3><p className="hint">Deleting removes the project from your lists. You are asked to confirm twice.</p></div>
-          <div><DeleteProjectButton id={id} name={b.project.name} redirectTo="/projects" /></div>
+          <div className="ps-rtext"><h3 id="proj" className="ps-rhead">Delete project</h3><p className="hint">{b.project.status === "in_progress" ? "An active project cannot be deleted. Mark it completed first." : "Deleting removes the project from your lists. You are asked to confirm twice."}</p></div>
+          <div>{b.project.status === "in_progress" ? <button type="button" className="btn" disabled aria-describedby="proj">Delete project</button> : <DeleteProjectButton id={id} name={b.project.name} redirectTo="/projects" />}</div>
         </div>
       </section>
     </div>

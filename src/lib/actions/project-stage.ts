@@ -6,10 +6,10 @@ import { ACTION_STATUS, FULL_MESSAGE, MAX_ACTIVE, needsSlot, type StageAction } 
 import type { ActionResult } from "@/lib/result";
 import { createClient } from "@/lib/supabase/server";
 
-const input = z.object({ projectId: z.string().uuid("Unknown project."), action: z.enum(["start", "backlog", "complete", "reopen"]) });
-const ALLOWED_FROM: Record<StageAction, string[]> = { start: ["planning"], backlog: ["in_progress"], complete: ["in_progress"], reopen: ["completed"] };
+const input = z.object({ projectId: z.string().uuid("Unknown project."), action: z.enum(["start", "complete", "reopen"]) });
+const ALLOWED_FROM: Record<StageAction, string[]> = { start: ["planning"], complete: ["in_progress"], reopen: ["completed"] };
 
-// Start, complete, move to Backlog or reopen a project. The database also refuses a fourth active project (0018), so two
+// Start, complete or reopen a project. There is no way back to Planning once started. The database also refuses a fourth active project (0018/0021), so two
 // quick taps in two windows cannot slip past the check made here. This check only exists to give a message that names the projects.
 export async function setProjectStage(raw: unknown): Promise<ActionResult<{ status: string }>> {
   const p = input.safeParse(raw);
@@ -30,8 +30,17 @@ export async function setProjectStage(raw: unknown): Promise<ActionResult<{ stat
   }
   const status = ACTION_STATUS[action];
   const up = await supabase.from("projects").update({ status }).eq("id", projectId).eq("status", cur.data.status).is("deleted_at", null).select("id");
-  if (up.error) return { ok: false, error: up.error.code === "23514" ? FULL_MESSAGE : up.error.message };
+  if (up.error) return { ok: false, error: up.error.message };
   if ((up.data ?? []).length !== 1) return { ok: false, error: "That project changed while you were looking. Refresh the page." };
   revalidatePath("/", "layout");
   return { ok: true, data: { status } };
+}
+
+// Who holds the active slots right now. The Start Project confirmation shows this so the count is the server's, not a stale page's.
+export async function getSlotInfo(): Promise<ActionResult<{ used: number; max: number; active: { id: string; name: string }[] }>> {
+  const supabase = await createClient();
+  const act = await supabase.from("projects").select("id,name").eq("status", "in_progress").is("deleted_at", null).order("updated_at", { ascending: false });
+  if (act.error) return { ok: false, error: act.error.message };
+  const active = (act.data ?? []).map((x) => ({ id: x.id as string, name: x.name as string }));
+  return { ok: true, data: { used: active.length, max: MAX_ACTIVE, active } };
 }

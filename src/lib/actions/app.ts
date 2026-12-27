@@ -50,8 +50,9 @@ export async function createProject(input: unknown): Promise<ActionResult<{ id: 
 export async function deleteProject(id: string, typedName: string): Promise<ActionResult> {
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: "Unknown project." };
   const supabase = await createClient();
-  const { data: project } = await supabase.from("projects").select("name").eq("id", id).is("deleted_at", null).maybeSingle();
+  const { data: project } = await supabase.from("projects").select("name,status").eq("id", id).is("deleted_at", null).maybeSingle();
   if (!project) return { ok: false, error: "That project no longer exists." };
+  if (project.status === "in_progress") return { ok: false, error: "An active project cannot be deleted. Mark it completed first." };
   if (project.name.trim() !== typedName.trim()) return { ok: false, error: "The name you typed does not match the project." };
 
   const { data, error } = await supabase

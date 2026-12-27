@@ -11,7 +11,7 @@ import { parseLocator } from "@/lib/build/guide";
 import type { PlanView } from "@/lib/build/merge";
 import { between, keyAt } from "@/lib/build/sortkey";
 import { wouldLoop } from "@/lib/build/phases";
-import { FULL_MESSAGE, LOCKED_MESSAGE, MAX_ACTIVE, isLocked } from "@/lib/projects";
+import { FULL_MESSAGE, MAX_ACTIVE, isLocked, lockedMessage } from "@/lib/projects";
 
 const id = z.string().uuid("Unknown item.");
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -30,11 +30,11 @@ async function projectOf(supabase: Supa, table: "build_steps" | "resources" | "b
   return data?.project_id ?? null;
 }
 
-// Backlog projects keep planning open but cannot be built until they are started (Home > Start project).
+// Planning and Completed projects keep planning open but cannot be built until they are started (or reopened).
 async function lockedProject(supabase: Supa, projectId: string | null): Promise<string | null> {
   if (!projectId) return null;
   const { data } = await supabase.from("projects").select("status").eq("id", projectId).maybeSingle();
-  return data && isLocked(data.status) ? LOCKED_MESSAGE : null;
+  return data && isLocked(data.status) ? lockedMessage(data.status) : null;
 }
 async function lockedRun(supabase: Supa, runId: string): Promise<string | null> {
   return lockedProject(supabase, await projectOf(supabase, "build_runs", runId));
@@ -47,7 +47,7 @@ const createSchema = z.object({
   presets: z.array(z.string()).max(6).default([]),
   start: z.enum(["blank", "template", "import"]).default("blank"),
   templateId: z.string().max(80).optional(),
-  // Backlog (locked, the default) or Active (starts now, needs a free slot).
+  // Planning (locked, the default) or Active (starts now, needs a free slot).
   stage: z.enum(["backlog", "active"]).default("backlog"),
 });
 export async function createBuildProject(input: unknown): Promise<ActionResult<{ id: string; next: "overview" | "import" }>> {
@@ -60,7 +60,7 @@ export async function createBuildProject(input: unknown): Promise<ActionResult<{
   if (p.data.stage === "active") {
     const act = await supabase.from("projects").select("id,name").eq("status", "in_progress").is("deleted_at", null);
     if (act.error) return fail(act.error.message);
-    if ((act.data ?? []).length >= MAX_ACTIVE) return fail(`${FULL_MESSAGE} Active now: ${(act.data ?? []).map((x) => x.name).join(", ")}. You can still create it in Backlog.`);
+    if ((act.data ?? []).length >= MAX_ACTIVE) return fail(`${FULL_MESSAGE} Active now: ${(act.data ?? []).map((x) => x.name).join(", ")}. You can still create it in Planning.`);
   }
   const { data: project, error } = await supabase.from("projects").insert({ name: p.data.name, type: "custom", status: p.data.stage === "active" ? "in_progress" : "planning" }).select("id");
   if (error?.code === "23514") return fail(FULL_MESSAGE);
