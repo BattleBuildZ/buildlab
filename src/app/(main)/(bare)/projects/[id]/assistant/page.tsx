@@ -25,5 +25,5 @@ export default async function AssistantPage({ params, searchParams }: { params: 
       </div>
     );
   }
-  return <AssistantShell projectName={b.project.name} back={back} />;
+  return <AssistantShell projectId={id} projectName={b.project.name} back={back} />;
 }

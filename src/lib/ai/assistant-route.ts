@@ -21,3 +21,17 @@ export function assistantHref(projectId: string, opts: { from?: string; step?: s
   const s = q.toString();
   return `/projects/${projectId}/assistant${s ? `?${s}` : ""}`;
 }
+
+// Which Assistant mode matches the project page you are on, so "Assistant" opens with that item ready.
+export function modeForPath(projectId: string, pathname: string | null | undefined): WorkMode | null {
+  const home = `/projects/${projectId}`;
+  if (!pathname || !pathname.startsWith(home)) return null;
+  const rest = pathname.slice(home.length);
+  if (/^\/wiring(?:[/?#]|$)/.test(rest)) return "wiring";
+  if (/^\/code(?:[/?#]|$)/.test(rest)) return "code";
+  if (/^\/design(?:[/?#]|$)/.test(rest)) return "design";
+  if (/^\/components(?:[/?#]|$)/.test(rest)) return "components";
+  if (/^\/build\/testing(?:[/?#]|$)/.test(rest)) return "testing";
+  if (/^\/build(?:[/?#]|$)/.test(rest)) return "build";
+  return null;
+}

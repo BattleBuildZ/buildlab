@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assistantHref, backHref, isWorkMode } from "@/lib/ai/assistant-route";
+import { assistantHref, backHref, isWorkMode, modeForPath } from "@/lib/ai/assistant-route";
 
 const P = "11111111-1111-1111-1111-111111111111";
 describe("assistant route", () => {
@@ -25,5 +25,23 @@ describe("assistant route", () => {
     expect(isWorkMode("wiring")).toBe(true);
     expect(isWorkMode("nope")).toBe(false);
     expect(isWorkMode(null)).toBe(false);
+  });
+});
+
+describe("modeForPath", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  it("picks the Assistant mode that matches the page", () => {
+    expect(modeForPath(id, `/projects/${id}/wiring`)).toBe("wiring");
+    expect(modeForPath(id, `/projects/${id}/code/abc`)).toBe("code");
+    expect(modeForPath(id, `/projects/${id}/design/designs`)).toBe("design");
+    expect(modeForPath(id, `/projects/${id}/components/inventory`)).toBe("components");
+    expect(modeForPath(id, `/projects/${id}/build/testing/history`)).toBe("testing");
+    expect(modeForPath(id, `/projects/${id}/build`)).toBe("build");
+  });
+  it("has no opinion on the overview, files, or another project", () => {
+    expect(modeForPath(id, `/projects/${id}`)).toBeNull();
+    expect(modeForPath(id, `/projects/${id}/files`)).toBeNull();
+    expect(modeForPath(id, `/projects/other/wiring`)).toBeNull();
+    expect(modeForPath(id, null)).toBeNull();
   });
 });

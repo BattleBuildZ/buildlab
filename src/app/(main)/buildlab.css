@@ -547,3 +547,57 @@ body:has(.ws) .ai-fab { bottom: 96px; }
 /* ---- Home: active builds */
 .ab-head { display: flex; align-items: center; gap: 10px; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
 .ab-tile .card-actions { margin-top: 4px; }
+
+/* ---- Project header: back link and Assistant / Project switch */
+.bl-back { display: inline-flex; align-items: center; gap: 2px; color: var(--ink-soft); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.bl-back .bl-ico { transform: rotate(90deg); }
+.bl-back:hover { color: var(--ink); }
+.mode-switch { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-left: auto; }
+.mode-seg { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 9px; font-weight: 650; font-size: 14px; color: var(--ink-soft); text-decoration: none; white-space: nowrap; }
+a.mode-seg:hover { background: var(--ground); color: var(--ink); }
+.mode-seg.is-on { background: var(--done); color: #fff; }
+.aw-shell-bar .mode-switch { margin-left: auto; }
+
+/* ---- Project Mode: contents on the left, the selected item on the right */
+.pm { display: grid; grid-template-columns: minmax(250px, 35fr) minmax(0, 65fr); gap: 18px; align-items: start; margin-top: 14px; }
+.pm-main { min-width: 0; }
+.pm-rail { position: sticky; top: 8px; max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 8px; }
+.pm-head { display: flex; justify-content: space-between; align-items: center; }
+.pm-fold { display: none; }
+.pm-slide .bl-ico { transform: rotate(90deg); }
+.pm-rail.is-narrow { padding: 6px; }
+.pm-rail.is-narrow .pm-content { display: none; }
+.pm-rail.is-narrow .pm-slide .bl-ico { transform: rotate(-90deg); }
+.pm:has(.pm-rail.is-narrow) { grid-template-columns: 52px minmax(0, 1fr); }
+.pm-content { display: flex; flex-direction: column; gap: 2px; }
+.pm-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.pm-item:hover { background: var(--ground); }
+.pm-item[aria-current="page"], .pm-step[aria-current="page"] { background: var(--ground); box-shadow: inset 3px 0 0 var(--done); font-weight: 650; }
+.pm-item-strong { font-weight: 650; }
+.pm-sec > summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; border-radius: 9px; }
+.pm-sec > summary::-webkit-details-marker { display: none; }
+.pm-sec > summary:hover { background: var(--ground); }
+.pm-sec > summary .bl-ico { margin-left: auto; transition: transform .15s; }
+.pm-sec[open] > summary .bl-ico { transform: rotate(180deg); }
+.pm-count { font-weight: 600; font-size: 12px; color: var(--ink-soft); }
+.pm-body { display: flex; flex-direction: column; gap: 2px; padding: 0 0 6px 6px; }
+.pm-tools { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.pm-group-h { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); margin: 8px 10px 2px; }
+.pm-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.pm-step { display: flex; align-items: flex-start; gap: 9px; padding: 6px 10px; border-radius: 9px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.3; }
+.pm-step:hover { background: var(--ground); }
+.pm-step.is-done { color: var(--ink-soft); }
+.pm-tick { flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--border); display: inline-flex; align-items: center; justify-content: center; }
+.pm-tick.on { background: var(--done); border-color: var(--done); color: #fff; }
+.pm-opt, .pm-empty { color: var(--ink-soft); font-size: 12px; }
+@media (max-width: 900px) {
+  .pm { grid-template-columns: minmax(0, 1fr); }
+  .pm-rail { position: static; max-height: none; }
+  .pm-fold { display: inline-flex; }
+  .pm-slide { display: none; }
+  .pm-content { display: none; }
+  .pm-rail.is-open .pm-content { display: flex; }
+  .mode-switch { margin-left: 0; }
+}
+/* The header switch is the way into the Assistant, so the floating button is only needed on pages without a project header. */
+body:has(.mode-switch) .ai-fab { display: none; }
