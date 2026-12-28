@@ -15,7 +15,7 @@ import HunkList from "./workspace/HunkList";
 import ModeLauncher from "./workspace/ModeLauncher";
 import { assistantHref, backHref, isWorkMode, type WorkMode } from "@/lib/ai/assistant-route";
 import { diffLines } from "@/lib/build/diff";
-import { onAutoSend, onPrefill, takeAutoSend, takePrefill, useWorkspaceOpen, useWorkspaceSlot, type AutoSend } from "@/lib/workspace-store";
+import { onAutoSend, onPrefill, peekAutoSend, takeAutoSend, takePrefill, useWorkspaceOpen, useWorkspaceSlot, type AutoSend } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
 
@@ -67,13 +67,17 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
   const [scopeChoice, setScopeChoice] = useState<"step" | "project" | null>(null);
   const [modeDraft, setModeDraft] = useState<Mode | null>(null);
   const [levelDraft, setLevelDraft] = useState<Level | null>(null);
-  // The first message from "What are we building today?" is addressed to this project, so it is picked up here even though this panel was only just built for it.
-  const [initial] = useState(() => { const a = takeAutoSend(projectId); return { auto: a, text: takePrefill() ?? a?.text ?? "" }; });
+  // The first message from "What are we building today?" is addressed to this project. It is only LOOKED AT while drawing (a draw that is
+  // thrown away while the page loads must not use it up) and TAKEN once this panel is really on screen.
+  const [initial] = useState(() => { const a = peekAutoSend(projectId); return { auto: a, text: takePrefill() ?? a?.text ?? "" }; });
   const [text, setText] = useState(initial.text);
   useEffect(() => onPrefill(setText), []);
   const [auto, setAuto] = useState<AutoSend | null>(initial.auto);
-  // A first message that arrives to be sent also shows in the box, so it is never invisible if the Assistant is not ready to answer.
-  useEffect(() => onAutoSend(projectId, (a) => { setAuto(a); setText(a.text); }), [projectId]);
+  useEffect(() => {
+    const a = takeAutoSend(projectId);
+    if (a) queueMicrotask(() => { setAuto(a); setText(a.text); });   // not cleared on cleanup: the message was taken and must still land
+    return onAutoSend(projectId, (m) => { setAuto(m); setText(m.text); });
+  }, [projectId]);
   const [histOpen, setHistOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
