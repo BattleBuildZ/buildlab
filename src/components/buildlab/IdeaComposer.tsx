@@ -55,7 +55,7 @@ export default function IdeaComposer({ activeNames, ai }: { activeNames: string[
   function proceed(id: string) {
     const named = files.length ? `\n\n(I attached ${files.length === 1 ? "this file" : "these files"} to the project: ${files.map((f) => f.name).join(", ")}.)` : "";
     if (ai && text.trim()) {
-      sendToAssistant({ text: (text.trim() + named).slice(0, 4000), mode: "suggest" });
+      sendToAssistant({ text: (text.trim() + named).slice(0, 4000), mode: "suggest", projectId: id });
       router.push(assistantHref(id, { from: `/projects/${id}` }));
     } else {
       router.push(`/projects/${id}`);

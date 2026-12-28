@@ -67,11 +67,13 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
   const [scopeChoice, setScopeChoice] = useState<"step" | "project" | null>(null);
   const [modeDraft, setModeDraft] = useState<Mode | null>(null);
   const [levelDraft, setLevelDraft] = useState<Level | null>(null);
-  const [text, setText] = useState(() => takePrefill() ?? "");
+  // The first message from "What are we building today?" is addressed to this project, so it is picked up here even though this panel was only just built for it.
+  const [initial] = useState(() => { const a = takeAutoSend(projectId); return { auto: a, text: takePrefill() ?? a?.text ?? "" }; });
+  const [text, setText] = useState(initial.text);
   useEffect(() => onPrefill(setText), []);
-  const [auto, setAuto] = useState<AutoSend | null>(() => takeAutoSend());
+  const [auto, setAuto] = useState<AutoSend | null>(initial.auto);
   // A first message that arrives to be sent also shows in the box, so it is never invisible if the Assistant is not ready to answer.
-  useEffect(() => onAutoSend((a) => { setAuto(a); setText(a.text); }), []);
+  useEffect(() => onAutoSend(projectId, (a) => { setAuto(a); setText(a.text); }), [projectId]);
   const [histOpen, setHistOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);

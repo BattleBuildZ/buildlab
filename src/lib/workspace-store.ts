@@ -24,13 +24,15 @@ export const savedScroll = () => savedY;
 let prefill: string | null = null;
 export function askAssistant(text: string) { prefill = text; emit(); }
 export const takePrefill = () => { const t = prefill; prefill = null; return t; };
-// A first message to SEND on arrival (from "What are we building today?"). It is sent once, in Suggest mode, so anything the Assistant
-// proposes still waits for the person's review.
-export type AutoSend = { text: string; mode: "ask" | "suggest" | "apply" };
+// A first message to SEND on arrival (from "What are we building today?"). It is addressed to ONE project and waits until the
+// Assistant for that project picks it up, because the Assistant is rebuilt when the project changes (the message must survive
+// that). It is sent once, in Suggest mode, so anything the Assistant proposes still waits for the person's review.
+export type AutoSend = { text: string; mode: "ask" | "suggest" | "apply"; projectId: string };
 let auto: AutoSend | null = null;
 export function sendToAssistant(a: AutoSend) { auto = a; emit(); }
-export const takeAutoSend = () => { const a = auto; auto = null; return a; };
-export function onAutoSend(cb: (a: AutoSend) => void) { return subscribe(() => { const a = takeAutoSend(); if (a) cb(a); }); }
+/** Takes the waiting message only if it is for this project; otherwise leaves it where it is. */
+export const takeAutoSend = (projectId: string | null) => { if (!auto || !projectId || auto.projectId !== projectId) return null; const a = auto; auto = null; return a; };
+export function onAutoSend(projectId: string | null, cb: (a: AutoSend) => void) { return subscribe(() => { const a = takeAutoSend(projectId); if (a) cb(a); }); }
 // Hear about a message that arrives while the Assistant is already open.
 export function onPrefill(cb: (text: string) => void) { return subscribe(() => { const t = takePrefill(); if (t) cb(t); }); }
 export function setWorkspaceSlot(el: HTMLElement | null) { if (el !== slot) { slot = el; emit(); } }
