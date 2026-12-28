@@ -16,7 +16,7 @@ export default async function Home() {
   const rows = (blocked.data ?? []) as unknown as { project_id: string; step_id: string; blocked_reason: string | null; build_steps: { title: string } | null; projects: { name: string } | null }[];
   return (
     <div className="stack">
-      <div className="bl-head"><div><h1>Home</h1><p className="hint">Finish what you started. Up to three projects can be active at a time.</p></div><Link className="btn btn-primary" href="/projects"><Icon name="plus" size={18} />New project</Link></div>
+      <div className="bl-head"><div><h1>Home</h1><p className="hint">Finish what you started. Up to three projects can be active at a time.</p></div><Link className="btn btn-primary" href="/projects/new"><Icon name="plus" size={18} />New project</Link></div>
       <ActiveBuilds projects={projects} assistant={aiFlag()} />
       {rows.length > 0 && (
         <section className="stack" aria-labelledby="blk">

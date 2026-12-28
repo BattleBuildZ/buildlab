@@ -15,7 +15,7 @@ import HunkList from "./workspace/HunkList";
 import ModeLauncher from "./workspace/ModeLauncher";
 import { assistantHref, backHref, isWorkMode, type WorkMode } from "@/lib/ai/assistant-route";
 import { diffLines } from "@/lib/build/diff";
-import { onPrefill, takePrefill, useWorkspaceOpen, useWorkspaceSlot } from "@/lib/workspace-store";
+import { onAutoSend, onPrefill, takeAutoSend, takePrefill, useWorkspaceOpen, useWorkspaceSlot, type AutoSend } from "@/lib/workspace-store";
 import { LEVELS, LEVEL_LABEL, MODES, MODE_HELP, MODE_LABEL, type Level, type Mode } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow, ScreenPreview } from "@/lib/ai/ui-types";
 
@@ -69,6 +69,8 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
   const [levelDraft, setLevelDraft] = useState<Level | null>(null);
   const [text, setText] = useState(() => takePrefill() ?? "");
   useEffect(() => onPrefill(setText), []);
+  const [auto, setAuto] = useState<AutoSend | null>(() => takeAutoSend());
+  useEffect(() => onAutoSend(setAuto), []);
   const [histOpen, setHistOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -125,14 +127,22 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
   const mode: Mode = detail?.conv.mode ?? modeDraft ?? "ask";
   const level: Level = detail?.conv.level ?? levelDraft ?? ready?.level ?? "beginner";
   const canAsk = !!projectId && !!ready && ready.enabled && ready.projectEnabled && !ready.problem;
+  // A first message from "What are we building today?" is sent once, as soon as the Assistant for the new project is ready.
+  const firedAuto = useRef<AutoSend | null>(null);
+  useEffect(() => {
+    if (!auto || !canAsk || !open || firedAuto.current === auto) return;
+    firedAuto.current = auto;
+    setTimeout(() => { setAuto(null); setModeDraft(auto.mode); void submit(auto.text, auto.mode); }, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, canAsk, open]);
 
-  async function submit(q: string) {
+  async function submit(q: string, forceMode?: Mode) {
     if (!projectId || !q.trim()) return;
     setNotice(null); setThinking(true);
     const useStep = active ? null : scope === "step" ? stepId : null;
     send.run(async () => {
       try {
-        return await aiSend({ projectId, stepId: useStep, conversationId: active, mode, level, text: q });
+        return await aiSend({ projectId, stepId: useStep, conversationId: active, mode: forceMode ?? mode, level, text: q });
       } finally { setThinking(false); }
     }, (d) => {
       if (!d) return;

@@ -601,3 +601,18 @@ a.mode-seg:hover { background: var(--ground); color: var(--ink); }
 }
 /* The header switch is the way into the Assistant, so the floating button is only needed on pages without a project header. */
 body:has(.mode-switch) .ai-fab { display: none; }
+
+/* ---- New project: "What are we building today?" */
+.idea { max-width: 760px; margin: 6vh auto 0; padding: 0 4px; }
+.idea-h { font-size: clamp(26px, 4vw, 38px); letter-spacing: -.02em; margin: 0 0 6px; }
+.idea-box { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); padding: 14px; }
+.idea-text { border: 0; box-shadow: none; resize: vertical; min-height: 120px; font-size: 17px; line-height: 1.5; background: transparent; }
+.idea-text:focus { outline: none; box-shadow: none; }
+.idea-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.idea-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; border-radius: 9px; background: var(--ground); }
+.idea-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.idea-bar .hint { flex: 1; min-width: 160px; }
+.idea-go { margin-left: auto; min-width: 96px; }
+.idea-manual { margin-top: 8px; }
+.idea-manual > summary { cursor: pointer; color: var(--ink-soft); font-size: 14px; padding: 6px 2px; }
+.idea-manual[open] > summary { margin-bottom: 8px; }
