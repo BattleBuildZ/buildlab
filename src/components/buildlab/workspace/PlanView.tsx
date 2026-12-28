@@ -6,6 +6,7 @@ import { aiProjectPlan } from "@/lib/actions/ai";
 import type { PlanData } from "@/lib/ai/ui-types";
 import { STAGE_LABEL, stageOf } from "@/lib/projects";
 import { Icon } from "../icons";
+import MemorySection from "./MemorySection";
 
 const STATE_LABEL = { done: "Done", skipped: "Skipped", blocked: "Blocked", open: "Not done" } as const;
 
@@ -61,6 +62,7 @@ export default function PlanView({ projectId, tick }: { projectId: string; tick:
           </ul>
         </section>
       ))}
+      <MemorySection projectId={projectId} tick={tick} />
       <p className="pl-links">
         <Link className="btn btn-sm" href={`${base}/build`}>Open all steps</Link>{" "}
         {plan.status === "in_progress" && <Link className="btn btn-sm" href={`${base}/workshop`}>Workshop Mode</Link>}

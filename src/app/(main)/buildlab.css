@@ -630,3 +630,17 @@ body:has(.mode-switch) .ai-fab { display: none; }
 .pl-empty { padding: 14px; border: 1px dashed var(--border); border-radius: 12px; }
 .pl-empty p { margin: 0 0 4px; }
 .pl-links { margin: 4px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Project memory (inside the Project Plan) */
+.mem { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.mem-group h4 { font-size: 13px; margin: 8px 0 2px; color: var(--ink-soft); }
+.mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mem-item { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--ground); }
+.mem-item .hint { margin: 2px 0 0; }
+.mem-val { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.mem-acts { display: flex; gap: 2px; flex: none; }
+.mem-form { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.mem-form label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.mem-size { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.mem-size label:first-child { flex: 1 1 120px; }
+.mem-conv { align-self: center; }

@@ -66,12 +66,13 @@ export async function loadContextData(supabase: Supa, projectId: string, stepId:
     if (r.error) { if (isMissing(r.error)) return fallback; throw new Error(r.error.message); }
     return r.data ?? fallback;
   };
-  const [hw, cut, gpio, docs, inv] = await Promise.all([
+  const [hw, cut, gpio, docs, inv, mem] = await Promise.all([
     opt(supabase.from("hardware_items").select("name,quantity_required,quantity_acquired,notes,product_url,is_ready,unit_price").eq("project_id", projectId).order("sort_order", { ascending: true }).limit(200), [] as { name: string; quantity_required: number | null; quantity_acquired: number | null; notes: string | null; product_url: string | null; is_ready: boolean | null; unit_price: number | null }[]),
     opt(supabase.from("cut_list_items").select("id,name,material,quantity,fabrication_note,cut_item_dimensions(label,mm,inch,sort_order)").eq("project_id", projectId).order("sort_order").limit(300), [] as { id: string; name: string; material: string | null; quantity: number; fabrication_note: string | null; cut_item_dimensions: { label: string; mm: number | null; inch: number | null; sort_order: number }[] }[]),
     opt(supabase.from("gpio_assignments").select("signal_name,gpio,function,terminal,status,logic_voltage,is_draft").eq("project_id", projectId).order("gpio").limit(120), [] as { signal_name: string | null; gpio: number; function: string | null; terminal: string | null; status: string | null; logic_voltage: number | null; is_draft: boolean | null }[]),
     opt(supabase.from("project_documents").select("title").eq("project_id", projectId).order("created_at").limit(60), [] as { title: string }[]),
     opt(supabase.from("electronic_components").select("name,part_number,quantity_on_hand,logic_level_voltage").is("archived_at", null).order("name").limit(80), [] as { name: string; part_number: string | null; quantity_on_hand: number | null; logic_level_voltage: number | null }[]),
+    opt(supabase.from("project_memory").select("kind,title,detail,value_mm").eq("project_id", projectId).is("archived_at", null).order("created_at").limit(100), [] as { kind: string; title: string; detail: string | null; value_mm: number | string | null }[]),
   ]);
 
   // Code: current versions of code resources, the ones used by the selected step first.
@@ -96,6 +97,7 @@ export async function loadContextData(supabase: Supa, projectId: string, stepId:
     inventory: inv.map((c) => ({ name: c.name, partNumber: c.part_number, onHand: c.quantity_on_hand, logicVoltage: c.logic_level_voltage })),
     gpio: gpio.filter((g) => !g.is_draft).map((g) => ({ signal: g.signal_name, gpio: g.gpio, fn: g.function, terminal: g.terminal, status: g.status, logicVoltage: g.logic_voltage })),
     documents: docs.map((d) => d.title),
+    memory: mem.map((m) => ({ kind: m.kind, title: m.title, detail: m.detail, mm: m.value_mm === null ? null : Number(m.value_mm) })),
   };
 }
 export { monthStart };

@@ -7,6 +7,8 @@ import { systemPrompt } from "@/lib/ai/prompt";
 import { newStepsGuide, newStepsText, parseReply, proposedText, stepContentDoc, stepText, isStale, proposalSchema, type CurrentStep, type CodeChangeProposal, type NewStepsProposal, type PreviewProposal, type Proposal, type StepContentProposal } from "@/lib/ai/proposal";
 import { PREVIEW_DIR, checkPreviewHtml, isPreviewPath, previewPath } from "@/lib/ai/preview";
 import { applyCodeEdits, diffHunks, nameTaken, newFileHunks, newFileName, resolveCodeFile, type CodeFileRef } from "@/lib/ai/code";
+import { MEMORY_MAX, MEMORY_SETUP, memoryKey, memoryMm, memoryRow, type MemoryItemsProposal } from "@/lib/ai/memory";
+import { both } from "@/lib/ai/context";
 import { aiFlag, checkBudget, costMicros, getProvider, modelFor, worstCaseMicros } from "@/lib/ai/providers";
 import { AiError, LEVELS, MODES, PROVIDERS, canApplyIn, canPropose, type Level, type Mode, type ProviderId } from "@/lib/ai/types";
 import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PlanData, PreviewData, PropRow, ScreenPreview, CodeFileRow, CodeFileData } from "@/lib/ai/ui-types";
@@ -233,7 +235,7 @@ export async function aiSend(input: unknown): Promise<ActionResult<{ conversatio
       project_id: projectId, conversation_id: conv.id, message_id: am.data![0].id, step_id: pr.kind === "step_content" ? step!.id : null, kind: pr.kind, title: pr.title, summary: pr.summary || null,
       payload: pr, base_revision: pr.kind === "step_content" ? step!.revision : pr.kind === "preview" ? previewBase : pr.kind === "code_change" ? codeBase : null,
     });
-    if (ins.error) notice = "The answer was saved, but its proposed change could not be: " + dbFail(ins.error);
+    if (ins.error) notice = pr.kind === "memory_items" && ins.error.code === "23514" ? "The answer was saved, but it cannot offer project memory yet. " + MEMORY_SETUP : "The answer was saved, but its proposed change could not be: " + dbFail(ins.error);
   }
   await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conv.id);
   refresh(projectId);
@@ -299,6 +301,11 @@ export async function aiPreviewProposal(proposalId: string): Promise<ActionResul
   const l = await loadProposal(g.supabase, proposalId); if (!l.ok) return l;
   const { proposal, rec } = l;
   if (proposal.kind === "new_steps") return { ok: true, data: { kind: "new_steps", text: newStepsText(proposal), count: proposal.steps.length } };
+  if (proposal.kind === "memory_items") {
+    const fresh = await freshMemory(g.supabase, rec.project_id, proposal); if (!fresh.ok) return fresh;
+    const line = (m: MemoryItemsProposal["items"][number]) => `${m.kind === "decision" ? "Decision" : m.kind === "measurement" ? "Measurement" : "Note"}: ${m.title}${m.kind === "measurement" ? ` = ${both(memoryMm(m), null)}` : ""}${m.detail ? ` (${m.detail})` : ""}`;
+    return { ok: true, data: { kind: "memory_items", lines: fresh.items.map(line), skipped: proposal.items.length - fresh.items.length, full: fresh.items.length > fresh.room } };
+  }
   if (proposal.kind === "preview") {
     const path = previewPath(proposal.file) ?? "";
     const f = await findPreviewFile(g.supabase, rec.project_id, path); if (!f.ok) return f;
@@ -346,6 +353,7 @@ export async function aiApplyProposal(proposalId: string): Promise<ActionResult<
 
   if (proposal.kind === "preview") return applyPreview(supabase, rec, proposal);
   if (proposal.kind === "code_change") return applyCodeChange(supabase, rec, proposal);
+  if (proposal.kind === "memory_items") return applyMemory(supabase, rec, proposal);
 
   if (proposal.kind === "step_content") {
     if (!rec.step_id) return fail("That step no longer exists.");
@@ -394,7 +402,17 @@ export async function aiUndoProposal(proposalId: string): Promise<ActionResult> 
   const l = await loadProposal(supabase, proposalId); if (!l.ok) return l;
   const { rec, proposal } = l;
   if (rec.status !== "applied") return fail("Only an applied change can be undone.");
-  if (proposal.kind === "preview") {
+  if (proposal.kind === "memory_items") {
+    // Puts away the items this proposal added. An item you have edited since is yours now, so it is kept.
+    const r = await supabase.from("project_memory").select("id,created_at,updated_at").eq("proposal_id", rec.id).is("archived_at", null);
+    if (r.error) return fail(isMissing(r.error) ? MEMORY_SETUP : dbFail(r.error));
+    const untouched = (r.data ?? []).filter((x) => x.updated_at === x.created_at).map((x) => x.id as string);
+    if ((r.data ?? []).length > 0 && untouched.length === 0) return fail("Those items were edited after they were added, so they were kept. Remove them yourself in Project memory if you no longer want them.");
+    if (untouched.length) {
+      const a = await supabase.from("project_memory").update({ archived_at: new Date().toISOString() }).in("id", untouched).select("id");
+      if (a.error || (a.data ?? []).length !== untouched.length) return fail(a.error ? dbFail(a.error) : "The items could not be put away.");
+    }
+  } else if (proposal.kind === "preview") {
     const path = previewPath(proposal.file) ?? "";
     const f = await findPreviewFile(supabase, rec.project_id, path); if (!f.ok) return f;
     if (!f.file) return fail("That preview file no longer exists.");
@@ -517,6 +535,29 @@ async function applyNewFile(supabase: Supa, rec: ProposalRecord, name: string, b
   refresh(rec.project_id);
   if (mark.error || (mark.data ?? []).length !== 1) return fail("The file was created, but the proposal could not be marked as applied. Use Undo or archive the file if needed.");
   return { ok: true, data: { revision } };
+}
+
+/* ------------------------------------------------------------------ project memory proposals */
+
+// The items of a memory proposal that are not already saved (same kind and title), and how much room is left in this project's memory.
+async function freshMemory(supabase: Supa, projectId: string, p: MemoryItemsProposal): Promise<{ ok: true; items: MemoryItemsProposal["items"]; room: number } | { ok: false; error: string }> {
+  const ex = await supabase.from("project_memory").select("kind,title").eq("project_id", projectId).is("archived_at", null).limit(500);
+  if (ex.error) return fail(isMissing(ex.error) ? MEMORY_SETUP : dbFail(ex.error));
+  const have = new Set((ex.data ?? []).map((x) => memoryKey(x as { kind: string; title: string })));
+  const items = p.items.filter((m) => { const k = memoryKey(m); if (have.has(k)) return false; have.add(k); return true; });
+  return { ok: true, items, room: Math.max(0, MEMORY_MAX - (ex.data ?? []).length) };
+}
+// Saves the approved items. Anything already in memory is skipped, and nothing is saved if it would not all fit.
+async function applyMemory(supabase: Supa, rec: ProposalRecord, p: MemoryItemsProposal): Promise<ActionResult> {
+  const f = await freshMemory(supabase, rec.project_id, p); if (!f.ok) return f;
+  if (f.items.length === 0) return fail("Everything in this proposal is already in the project's memory. Discard it.");
+  if (f.items.length > f.room) return fail(`Project memory holds up to ${MEMORY_MAX} items and this would go over. Remove some items you no longer need, then apply it.`);
+  const ins = await supabase.from("project_memory").insert(f.items.map((m) => ({ project_id: rec.project_id, ...memoryRow(m), source: "assistant", proposal_id: rec.id }))).select("id");
+  if (ins.error || (ins.data ?? []).length !== f.items.length) return fail(ins.error ? (isMissing(ins.error) ? MEMORY_SETUP : dbFail(ins.error)) : "The items were not saved.");
+  const mark = await supabase.from("ai_proposals").update({ status: "applied", applied_at: new Date().toISOString(), decided_at: new Date().toISOString() }).eq("id", rec.id).eq("status", "draft").select("id");
+  refresh(rec.project_id);
+  if (mark.error || (mark.data ?? []).length !== 1) return fail("The items were saved, but the proposal could not be marked as applied. Remove them in Project memory if needed.");
+  return { ok: true };
 }
 
 // The Project Plan view: where the project stands (progress, next step, steps by group). Reading it changes nothing.

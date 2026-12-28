@@ -14,6 +14,7 @@ export type ContextData = {
   inventory: { name: string; partNumber: string | null; onHand: number | null; logicVoltage: number | null }[];
   gpio: { signal: string | null; gpio: number; fn: string | null; terminal: string | null; status: string | null; logicVoltage: number | null }[];
   documents: string[];
+  memory?: { kind: string; title: string; detail: string | null; mm: number | null }[];   // what the person has already settled
 };
 export type ManifestItem = { section: string; included: number; total: number; note?: string };
 export type BuiltContext = { text: string; manifest: ManifestItem[]; chars: number; truncated: boolean };
@@ -55,7 +56,9 @@ export function buildContext(d: ContextData, budget = CONTEXT_BUDGET): BuiltCont
   const head = [`PROJECT: ${d.project.name}`, `status: ${d.project.status}`, d.project.description ? `about: ${oneLine(d.project.description, 600)}` : "", `workspaces shown: ${d.project.features.join(", ") || "none"}`, `progress: ${done} of ${d.steps.length} steps done`].filter(Boolean).join("\n");
   const selected = sel ? stepDetail(sel, d.results[sel.id]) : "";
 
+  const memory = d.memory ?? [];
   const sections: Section[] = [
+    { name: "Project memory", total: memory.length, header: "PROJECT MEMORY (what the person has already settled; these are their decisions, sizes and requirements)", cap: 4000, lines: memory.map((m) => `- ${m.kind}: ${oneLine(m.title, 200)}${m.kind === "measurement" ? ` = ${both(m.mm, null)}` : ""}${m.detail ? `. ${oneLine(m.detail, 300)}` : ""}`) },
     { name: "Steps", total: d.steps.length, header: "STEPS IN ORDER", cap: 5000, lines: d.steps.map((s, i) => stepLine(s, i, d.results[s.id])) },
     { name: "Resources", total: d.resourceTitles.length, header: "LINKED RESOURCES", cap: 1500, lines: d.resourceTitles.map((r) => `- ${r.kind}: ${r.title}`) },
     { name: "Parts and hardware", total: d.hardware.length, header: "PARTS LIST", cap: 3500, lines: d.hardware.map((h) => `- ${h.name}: need ${h.required ?? "?"}, have ${h.acquired ?? 0}${h.ready ? ", ready" : ""}${h.unitPrice != null ? `, price each ${h.unitPrice}` : ""}${h.notes ? `. ${oneLine(h.notes, 160)}` : ""}${h.url ? ` (${clip(h.url, 80)})` : ""}`) },

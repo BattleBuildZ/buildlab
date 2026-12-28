@@ -319,12 +319,12 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
   const lines = view?.kind === "step_content" ? diffLines(view.before, view.after) : null;
   return (
     <div className="ai-prop" data-testid="ai-proposal" data-status={p.status}>
-      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : p.kind === "code_change" ? (p.baseRevision == null ? "Proposed new file" : "Proposed code change") : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
+      <div className="ai-prop-h"><strong>{p.kind === "step_content" ? "Proposed change to this step" : p.kind === "preview" ? "Proposed screen preview" : p.kind === "code_change" ? (p.baseRevision == null ? "Proposed new file" : "Proposed code change") : p.kind === "memory_items" ? "Proposed project memory" : "Proposed new steps"}: {p.title}</strong><span className={`badge ${p.status === "applied" ? "badge-ok" : p.status === "draft" ? "" : "badge-warn"}`}>{STATUS_LABEL[p.status]}</span></div>
       {p.summary && <p className="hint">{p.summary}</p>}
       {p.status === "draft" && (
         <div className="ai-row">
           <button type="button" className="btn btn-sm" disabled={r.pending} onClick={() => r.run(() => aiPreviewProposal(p.id), (d) => d && setView(d))}>{view ? "Refresh preview" : "Preview"}</button>
-          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || ((view.kind === "step_content" || view.kind === "preview" || view.kind === "code_change") && view.stale)} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
+          <button type="button" className="btn btn-sm btn-primary" disabled={r.pending || mode !== "apply" || !view || ((view.kind === "step_content" || view.kind === "preview" || view.kind === "code_change") && view.stale) || (view.kind === "memory_items" && (view.full || view.lines.length === 0))} onClick={() => act(() => aiApplyProposal(p.id))}>Apply changes</button>
           <button type="button" className="btn btn-sm btn-ghost" disabled={r.pending} onClick={() => act(() => aiRejectProposal(p.id))}>Discard</button>
         </div>
       )}
@@ -352,6 +352,14 @@ function ProposalCard({ p, mode, onChanged }: { p: PropRow; mode: Mode; onChange
             ? <p className="hint">New file {view.file}: {view.added} lines. Applying creates it in this project&rsquo;s code files. It is not compiled or uploaded.</p>
             : <p className="hint">{view.file}: {view.added} added, {view.removed} removed. Applying saves a new version of the file. It is not compiled or uploaded.</p>}
           {!view.tooBig && <HunkList hunks={view.hunks} />}
+        </div>
+      )}
+      {view?.kind === "memory_items" && (
+        <div className="stack">
+          {view.full && <div className="ai-problem" role="status">Project memory is full, so this cannot be applied yet. Remove items you no longer need under Project memory in the Project Plan.</div>}
+          {view.lines.length > 0 && <ul className="bl-lines" aria-label="Items to save">{view.lines.map((l, i) => <li key={i} className="add"><span>+</span>{l}</li>)}</ul>}
+          {view.skipped > 0 && <p className="hint">{view.skipped} already in memory and will be skipped.</p>}
+          <p className="hint">Applying saves these to the project&rsquo;s memory (Project Plan, on the right). Undo puts them away again.</p>
         </div>
       )}
       {view?.kind === "new_steps" && <pre className="bl-src" aria-label="New steps">{view.text}</pre>}

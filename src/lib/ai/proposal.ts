@@ -4,6 +4,7 @@ import { z } from "zod";
 import { hasActiveContent, validateGuide, type Issue } from "@/lib/build/guide";
 import type { ExBlock, ExCheck } from "@/lib/build/merge";
 import { checkDisplay, checkPreviewHtml, previewPath } from "@/lib/ai/preview";
+import { memoryItemsSchema } from "@/lib/ai/memory";
 import { CODE_FIND_MAX, CODE_MAX_EDITS, CODE_NEW_MAX, CODE_REPLACE_MAX, newFileName } from "@/lib/ai/code";
 
 const AUTHORED = ["text", "warning", "action", "troubleshooting", "note"] as const;
@@ -41,7 +42,7 @@ export const codeChangeSchema = z.object({
   if ((c.edits === undefined) === (c.body === undefined)) ctx.addIssue({ code: "custom", message: "A code proposal is either edits to an existing file or the text of a new file." });
   if (c.body !== undefined && !newFileName(c.file)) ctx.addIssue({ code: "custom", message: "A new file needs a plain name such as scoreboard.ino (letters, digits, dot, dash, underscore)." });
 });
-export const proposalSchema = z.discriminatedUnion("kind", [stepContentSchema, newStepsSchema, previewSchema, codeChangeSchema]);
+export const proposalSchema = z.discriminatedUnion("kind", [stepContentSchema, newStepsSchema, previewSchema, codeChangeSchema, memoryItemsSchema]);
 export type CodeChangeProposal = z.infer<typeof codeChangeSchema>;
 export type PreviewProposal = z.infer<typeof previewSchema>;
 export type StepContentProposal = z.infer<typeof stepContentSchema>;

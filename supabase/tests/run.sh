@@ -13,6 +13,10 @@ for f in supabase/tests/0[1-9]_*.sql supabase/tests/1[01]_*.sql; do
   case "$f" in *05_electronics_projects.sql) continue;; esac   # checks the 0007 defaults, which 0008 changes: run on its own database below
   run "$f"
 done
+# Pending migration 0022 (project memory) and its test run on top of the finished scratch database.
+run supabase/pending/0022_project_memory.sql
+run supabase/pending/0022_project_memory.sql   # twice, to prove it is repeatable
+run supabase/tests/13_project_memory.sql
 # 05 runs after migrations 0001-0007 only.
 psql -d postgres -qc "drop database if exists ${DB}_05" -c "create database ${DB}_05" 2>&1 | grep -v NOTICE
 DB_SAVE=$DB; DB=${DB}_05
