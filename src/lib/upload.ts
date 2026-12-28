@@ -43,8 +43,12 @@ async function resizeTo640(file: File): Promise<{ blob: Blob; width: number; hei
 
 export function contentTypeFor(file: File, mode: "print" | "document") {
   if (mode === "print") return PRINT_EXT_MIME[extOf(file.name)] ?? "application/octet-stream";
-  return file.type || (extOf(file.name) === "pdf" ? "application/pdf" : "application/octet-stream");
+  // The storage bucket only accepts a fixed list of types (0003). Anything else (Word, CSV, Markdown, YAML, a Windows zip, ...)
+  // is stored as a plain binary; the real file name and extension are kept in the record.
+  if (file.type && DOCUMENT_MIME.includes(file.type)) return file.type;
+  return extOf(file.name) === "pdf" ? "application/pdf" : "application/octet-stream";
 }
+export const DOCUMENT_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf", "model/stl", "model/3mf", "application/sla", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml", "text/x.gcode", "text/plain", "application/octet-stream", "application/zip", "application/step"];
 
 export async function uploadProjectFile(
   projectId: string,

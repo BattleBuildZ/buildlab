@@ -21,6 +21,7 @@ export default function IdeaComposer({ activeNames, ai }: { activeNames: string[
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  const [created, setCreated] = useState<string | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const ready = text.trim().length > 0 || files.length > 0;
 
@@ -46,15 +47,19 @@ export default function IdeaComposer({ activeNames, ai }: { activeNames: string[
       return { ok: true as const, data: { id, failed } };
     }, (d) => {
       if (!d) return;
-      const named = files.length ? `\n\n(I attached ${files.length === 1 ? "this file" : "these files"} to the project: ${files.map((f) => f.name).join(", ")}.)` : "";
-      if (d.failed.length > 0) setProblems(d.failed);
-      if (ai && text.trim()) {
-        sendToAssistant({ text: (text.trim() + named).slice(0, 4000), mode: "suggest" });
-        router.push(assistantHref(d.id, { from: `/projects/${d.id}` }));
-      } else {
-        router.push(`/projects/${d.id}`);
-      }
+      if (d.failed.length > 0) { setProblems(d.failed); setCreated(d.id); return; }   // stay here so the reason can be read
+      proceed(d.id);
     });
+  }
+  // Open the new project: with the Assistant on, send the first message (once, in Suggest mode); otherwise just open the project.
+  function proceed(id: string) {
+    const named = files.length ? `\n\n(I attached ${files.length === 1 ? "this file" : "these files"} to the project: ${files.map((f) => f.name).join(", ")}.)` : "";
+    if (ai && text.trim()) {
+      sendToAssistant({ text: (text.trim() + named).slice(0, 4000), mode: "suggest" });
+      router.push(assistantHref(id, { from: `/projects/${id}` }));
+    } else {
+      router.push(`/projects/${id}`);
+    }
   }
 
   return (
@@ -73,14 +78,19 @@ export default function IdeaComposer({ activeNames, ai }: { activeNames: string[
           </ul>
         )}
         <div className="idea-bar">
-          <input ref={pick} type="file" multiple hidden onChange={(e) => { setFiles((x) => [...x, ...Array.from(e.target.files ?? [])]); e.target.value = ""; }} />
+          <input ref={pick} type="file" multiple hidden onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ""; if (picked.length) setFiles((x) => [...x, ...picked]); }} />
           <button type="button" className="btn" onClick={() => pick.current?.click()}><Icon name="plus" size={16} />Add photos or files</button>
           <span className="hint">Images, PDFs, ZIP archives, models, code. Up to 50 MB each.</span>
           <button type="submit" className="btn btn-primary idea-go" disabled={!ready || pending}>{pending ? "Starting…" : "Start"}</button>
         </div>
         {progress && <p className="hint" role="status">{progress}</p>}
         <ErrorLine error={error} />
-        {problems.length > 0 && <div className="ws-warn" role="alert">The project was created, but some files could not be saved: {problems.join(" ")}</div>}
+        {problems.length > 0 && created && (
+          <div className="ws-warn" role="alert">
+            <p>The project was created, but some files could not be saved: {problems.join(" ")}</p>
+            <div className="card-actions"><button type="button" className="btn btn-primary btn-sm" onClick={() => proceed(created)}>Continue anyway</button><a className="btn btn-sm" href={`/projects/${created}/files`}>Open Files</a></div>
+          </div>
+        )}
         <p className="hint">{ai ? "This creates a Planning project and the Assistant starts helping right away. Planning projects never use one of your 3 active build slots." : "This creates a Planning project. The Assistant is turned off for this app, so you will land on the project page."}</p>
       </form>
       <details className="idea-manual">

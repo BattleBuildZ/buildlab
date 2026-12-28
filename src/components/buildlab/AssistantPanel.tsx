@@ -70,7 +70,8 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
   const [text, setText] = useState(() => takePrefill() ?? "");
   useEffect(() => onPrefill(setText), []);
   const [auto, setAuto] = useState<AutoSend | null>(() => takeAutoSend());
-  useEffect(() => onAutoSend(setAuto), []);
+  // A first message that arrives to be sent also shows in the box, so it is never invisible if the Assistant is not ready to answer.
+  useEffect(() => onAutoSend((a) => { setAuto(a); setText(a.text); }), []);
   const [histOpen, setHistOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
