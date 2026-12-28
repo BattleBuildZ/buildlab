@@ -13,6 +13,7 @@ import ScreenPreviewView from "./workspace/ScreenPreviewView";
 import CodeView from "./workspace/CodeView";
 import HunkList from "./workspace/HunkList";
 import ModeLauncher from "./workspace/ModeLauncher";
+import PlanView from "./workspace/PlanView";
 import { assistantHref, backHref, isWorkMode, type WorkMode } from "@/lib/ai/assistant-route";
 import { diffLines } from "@/lib/build/diff";
 import { onAutoSend, onPrefill, peekAutoSend, takeAutoSend, takePrefill, useWorkspaceOpen, useWorkspaceSlot, type AutoSend } from "@/lib/workspace-store";
@@ -22,8 +23,6 @@ import type { ConvDetail, ConvRow, PanelStatus, PreviewData, PropRow, ScreenPrev
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const money = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
 const STATUS_LABEL: Record<PropRow["status"], string> = { draft: "Waiting for your review", applied: "Applied", rejected: "Rejected", undone: "Undone", stale: "Out of date" };
-const QUICK_STEP = ["Explain this step", "What do I need for this step?", "Rewrite this step more clearly", "Something went wrong here. Help me troubleshoot."];
-const QUICK_PROJECT = ["Where am I in this project?", "What parts am I still missing?", "Add steps to finish this project"];
 // Fills the question box with instructions for turning pasted text into something the Paste or import a guide page reads well.
 // The person pastes their text under the last line and sends it. Nothing is imported or changed by this button.
 const IMPORT_LABEL = "Format my text for import";
@@ -167,6 +166,7 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
   const pid = projectId ?? "";
   const launcher = (title: string, what: string, path: string, label: string) => <ModeLauncher title={title} what={what} href={`/projects/${pid}${path}`} label={label} />;
   const workViews = !projectId ? [] : [
+    { id: "plan", label: "Project Plan", icon: <Icon name="tiles" size={18} />, node: <PlanView projectId={projectId} tick={tick} /> },
     { id: "wiring", label: "Wiring", icon: <Icon name="chip" size={18} />, node: launcher("Wiring", "Boards, GPIO pins and connections for this project.", "/wiring", "Open Wiring") },
     { id: "code", label: "Code", icon: <Icon name="code" size={18} />, node: <CodeView projectId={projectId} tick={tick} draft={shownDraft} /> },
     { id: "preview", label: "Screen preview", icon: <Icon name="monitor" size={18} />, node: <ScreenPreviewView p={screen} /> },
@@ -257,8 +257,6 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
         ))}
         {!detail && canAsk && (
           <div className="ai-quick">
-            <p className="hint">Ask anything about {stepId && scope === "step" ? "this step" : "this project"}. Try:</p>
-            {(stepId && scope === "step" ? QUICK_STEP : QUICK_PROJECT).map((q) => <button key={q} type="button" className="btn btn-sm" onClick={() => setText(q)}>{q}</button>)}
             <button type="button" className="btn btn-sm" onClick={() => { setText(IMPORT_PROMPT); document.getElementById("ai-text")?.focus(); }}>{IMPORT_LABEL}</button>
           </div>
         )}
@@ -298,7 +296,7 @@ function Panel({ projectId, stepId, open, onPage, currentUrl, back, initialMode 
       {!onPage && projectId && <button type="button" className="ai-fab" onClick={() => router.push(assistantHref(projectId, { from: currentUrl, step: stepId }))}>Assistant</button>}
       {inWorkspace && createPortal(
         <div id="ai-panel" role="region" aria-label="Build Assistant" onKeyDown={(e) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest("select")) router.push(back); }}>
-          <Workspace onClose={() => router.push(back)} modeSelect initialView={initialMode ?? "code"} nudge={nudge} views={workViews}
+          <Workspace onClose={() => router.push(back)} modeSelect initialView={initialMode ?? "plan"} nudge={nudge} views={workViews}
             leftActions={projectId && ready ? <button type="button" className="aw-ico" aria-label="Conversations and options" title="Conversations and options" aria-expanded={histOpen} onClick={() => setHistOpen((o) => !o)}><Icon name="history" size={20} /></button> : null}
             leftOverlay={histOpen && controls ? <div className="aw-pop" role="region" aria-label="Conversations and options" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHistOpen(false); } }}>{controls}</div> : null}
             left={

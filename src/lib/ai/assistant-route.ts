@@ -1,5 +1,5 @@
 // Addresses for the full-screen Assistant. Pure text helpers so they can be tested and shared.
-export const WORK_MODES = ["wiring", "code", "preview", "design", "components", "build", "testing"] as const;
+export const WORK_MODES = ["plan", "wiring", "code", "preview", "design", "components", "build", "testing"] as const;
 export type WorkMode = (typeof WORK_MODES)[number];
 export const isWorkMode = (v: string | null | undefined): v is WorkMode => !!v && (WORK_MODES as readonly string[]).includes(v);
 

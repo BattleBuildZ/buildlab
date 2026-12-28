@@ -9,12 +9,12 @@ import { PREVIEW_DIR, checkPreviewHtml, isPreviewPath, previewPath } from "@/lib
 import { applyCodeEdits, diffHunks, nameTaken, newFileHunks, newFileName, resolveCodeFile, type CodeFileRef } from "@/lib/ai/code";
 import { aiFlag, checkBudget, costMicros, getProvider, modelFor, worstCaseMicros } from "@/lib/ai/providers";
 import { AiError, LEVELS, MODES, PROVIDERS, canApplyIn, canPropose, type Level, type Mode, type ProviderId } from "@/lib/ai/types";
-import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PreviewData, PropRow, ScreenPreview, CodeFileRow, CodeFileData } from "@/lib/ai/ui-types";
+import type { ConvDetail, ConvRow, MsgRow, PanelStatus, PlanData, PreviewData, PropRow, ScreenPreview, CodeFileRow, CodeFileData } from "@/lib/ai/ui-types";
 import type { ActionResult } from "@/lib/result";
 import { AI_SETUP, loadContextData, loadStatus, providerUsable, spentThisMonth } from "@/lib/server/ai-data";
 import { isMissing } from "@/lib/server/db";
 import { computeImport } from "@/lib/server/build-import";
-import { UUID, loadBuild, isSetup, rpcMessage, type Supa } from "@/lib/server/build-data";
+import { UUID, loadBuild, isSetup, progressOf, resumeStep, rpcMessage, type Supa } from "@/lib/server/build-data";
 import { createClient } from "@/lib/supabase/server";
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -517,6 +517,26 @@ async function applyNewFile(supabase: Supa, rec: ProposalRecord, name: string, b
   refresh(rec.project_id);
   if (mark.error || (mark.data ?? []).length !== 1) return fail("The file was created, but the proposal could not be marked as applied. Use Undo or archive the file if needed.");
   return { ok: true, data: { revision } };
+}
+
+// The Project Plan view: where the project stands (progress, next step, steps by group). Reading it changes nothing.
+export async function aiProjectPlan(projectId: string): Promise<ActionResult<PlanData>> {
+  const g = await read(); if (!g.ok) return g;
+  if (!uuid.safeParse(projectId).success) return fail("Unknown project.");
+  const b = await loadBuild(g.supabase, projectId);
+  if (!b) return fail("That project no longer exists.");
+  if (isSetup(b)) return fail(AI_SETUP);
+  const { total, done } = progressOf(b);
+  const next = resumeStep(b);
+  const stateOf = (id: string): PlanData["groups"][number]["steps"][number]["state"] => { const s = b.results[id]?.status; return s === "done" ? "done" : s === "skipped" ? "skipped" : s === "blocked" ? "blocked" : "open"; };
+  const known = new Set(b.groups.map((x) => x.id));
+  const mk = (id: string, name: string, steps: typeof b.steps) => ({ id, name, steps: steps.map((s) => ({ id: s.id, title: s.title, state: stateOf(s.id), optional: s.optional })) });
+  const groups = [
+    ...b.groups.map((x) => mk(x.id, x.name, b.steps.filter((s) => s.groupId === x.id))),
+    mk("none", b.groups.length ? "Other steps" : "", b.steps.filter((s) => !s.groupId || !known.has(s.groupId))),
+  ].filter((x) => x.steps.length > 0);
+  const issues = Object.values(b.notes).reduce((n, e) => n + e.issues, 0);
+  return { ok: true, data: { name: b.project.name, description: b.project.description, status: b.project.status, done, total, issues, next: next ? { id: next.id, title: next.title } : null, groups } };
 }
 
 // The Code view: the project's code files, and one file at a chosen version.

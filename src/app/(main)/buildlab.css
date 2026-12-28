@@ -616,3 +616,17 @@ body:has(.mode-switch) .ai-fab { display: none; }
 .idea-manual { margin-top: 8px; }
 .idea-manual > summary { cursor: pointer; color: var(--ink-soft); font-size: 14px; padding: 6px 2px; }
 .idea-manual[open] > summary { margin-bottom: 8px; }
+
+/* The Project Plan beside the Assistant chat */
+.pl { max-width: 720px; margin: 0 auto; padding: 8px 4px 24px; display: flex; flex-direction: column; gap: 12px; }
+.pl-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pl-head h2 { font-size: 22px; margin: 0; }
+.pl-status { font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; background: var(--ground); border: 1px solid var(--border); color: var(--ink-soft); }
+.pl-desc { margin: 0; color: var(--ink-soft); white-space: pre-wrap; }
+.pl-progress { display: flex; flex-direction: column; gap: 4px; }
+.pl-bar { height: 8px; border-radius: 999px; background: var(--ground); border: 1px solid var(--border); overflow: hidden; }
+.pl-bar span { display: block; height: 100%; background: var(--done); }
+.pl-next { margin: 0; }
+.pl-empty { padding: 14px; border: 1px dashed var(--border); border-radius: 12px; }
+.pl-empty p { margin: 0 0 4px; }
+.pl-links { margin: 4px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }

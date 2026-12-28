@@ -15,5 +15,13 @@ export type PreviewData = { kind: "step_content"; stale: boolean; currentRevisio
 // A screen preview shown in the workspace: the page, the screen size, and where it stands.
 export type ScreenPreview = { proposalId: string | null; title: string; file: string; html: string; width: number; height: number; label: string; status: "draft" | "applied" | "saved"; resourceId: string | null };
 
+// The Project Plan beside the chat: a read-only picture of where the project stands. Nothing in it can be changed from there.
+export type PlanStep = { id: string; title: string; state: "done" | "skipped" | "blocked" | "open"; optional: boolean };
+export type PlanData = {
+  name: string; description: string | null; status: string;
+  done: number; total: number; issues: number;
+  next: { id: string; title: string } | null;
+  groups: { id: string; name: string; steps: PlanStep[] }[];
+};
 export type CodeFileRow = { id: string; title: string; path: string | null; currentRevision: number; updatedAt: string; isPreview: boolean };
 export type CodeFileData = { id: string; title: string; path: string | null; revision: number; currentRevision: number; body: string; revisions: { revision: number; note: string; createdAt: string }[] };

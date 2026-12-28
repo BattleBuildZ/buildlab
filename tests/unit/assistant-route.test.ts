@@ -23,6 +23,7 @@ describe("assistant route", () => {
   });
   it("knows the workspace modes", () => {
     expect(isWorkMode("wiring")).toBe(true);
+    expect(isWorkMode("plan")).toBe(true);
     expect(isWorkMode("nope")).toBe(false);
     expect(isWorkMode(null)).toBe(false);
   });
